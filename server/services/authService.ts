@@ -323,6 +323,32 @@ class LocalAuthService implements AuthService {
     return this.toPublicUser(user);
   }
 
+  async updateLecturerCourses(
+    userId: string,
+    assignedCourses: string[],
+  ): Promise<PublicUser | null> {
+    const user = localDb.users.find(
+      (u) =>
+        u.id === userId &&
+        u.role === 'lecturer' &&
+        u.accountStatus === 'approved',
+    );
+    if (!user) {
+      return null;
+    }
+
+    const validCourseCodes = new Set(localDb.courses.map((c) => c.code));
+    user.assignedCourses = Array.from(
+      new Set(
+        assignedCourses
+          .map((c) => String(c).trim().toUpperCase())
+          .filter((c) => validCourseCodes.has(c)),
+      ),
+    );
+
+    return this.toPublicUser(user);
+  }
+
   async getUserById(userId: string): Promise<PublicUser | null> {
     if (userId === ADMIN_USER_ID) {
       const adminCreds = getEnvAdminCredentials();

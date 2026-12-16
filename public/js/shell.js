@@ -1,5 +1,11 @@
 import { apiRequest } from './api.js';
-import { clearChildren, el, roleLabel } from './dom.js';
+import {
+  clearChildren,
+  contentTypeLabel,
+  el,
+  formatBytes,
+  roleLabel,
+} from './dom.js';
 
 function createNavIcon(kind) {
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -30,11 +36,50 @@ export function openPreviewModal(material) {
   const titleEl = document.getElementById('preview-modal-title');
   const frameEl = document.getElementById('preview-modal-frame');
   const downloadBtn = document.getElementById('preview-modal-download');
-  if (!overlay || !titleEl || !frameEl || !downloadBtn) return;
+  const modalBody = frameEl?.parentElement;
+  if (!overlay || !titleEl || !frameEl || !downloadBtn || !modalBody) return;
 
   titleEl.textContent = `${material.courseCode} — ${material.title}`;
-  frameEl.src = `/api/materials/${encodeURIComponent(material.id)}/view`;
   downloadBtn.href = `/api/materials/${encodeURIComponent(material.id)}/download`;
+
+  const existingFallback = modalBody.querySelector('.preview-nonpdf');
+  if (existingFallback) {
+    existingFallback.remove();
+  }
+
+  const isPdf =
+    material.mimeType === 'application/pdf' ||
+    String(material.fileName || '').toLowerCase().endsWith('.pdf');
+
+  if (isPdf) {
+    downloadBtn.textContent = 'Download PDF';
+    frameEl.hidden = false;
+    frameEl.src = `/api/materials/${encodeURIComponent(material.id)}/view`;
+  } else {
+    const ext = String(material.fileName || '').split('.').pop()?.toUpperCase() || 'FILE';
+    downloadBtn.textContent = `Download ${ext}`;
+    frameEl.hidden = true;
+    frameEl.src = 'about:blank';
+    modalBody.appendChild(
+      el('div', { className: 'preview-nonpdf' }, [
+        el('div', { className: 'cell-title', text: `${material.fileName}` }),
+        el('div', {
+          className: 'cell-meta',
+          text: `${contentTypeLabel(material.contentType)} · ${formatBytes(material.fileSizeBytes)} · ${material.courseCode}`,
+        }),
+        el('div', {
+          className: 'section-caption',
+          text: `Browser preview is available for PDF files. Download this ${ext} document to open it on your device.`,
+        }),
+        el('a', {
+          href: `/api/materials/${encodeURIComponent(material.id)}/download`,
+          className: 'btn btn-primary btn-sm',
+          text: `Download ${ext} File`,
+        }),
+      ]),
+    );
+  }
+
   overlay.classList.add('is-open');
 }
 
@@ -180,6 +225,9 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
     if (event.key === 'Escape') {
       closeDrawer();
       closePreviewModal();
+      document.getElementById('upload-material-modal')?.remove();
+      document.getElementById('edit-material-modal')?.remove();
+      document.getElementById('delete-confirm-modal')?.remove();
     }
   });
 

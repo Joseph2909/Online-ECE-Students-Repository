@@ -65,6 +65,18 @@ class LocalMaterialService implements MaterialService {
     if (typeof patch.title === 'string' && patch.title.trim().length > 0) {
       target.title = patch.title.trim();
     }
+    if (typeof patch.courseCode === 'string' && patch.courseCode.trim().length > 0) {
+      target.courseCode = patch.courseCode.trim().toUpperCase();
+    }
+    if (typeof patch.courseTitle === 'string' && patch.courseTitle.trim().length > 0) {
+      target.courseTitle = patch.courseTitle.trim();
+    }
+    if (patch.level) {
+      target.level = patch.level;
+    }
+    if (patch.contentType) {
+      target.contentType = patch.contentType;
+    }
     if (patch.approvalStatus) {
       target.approvalStatus = patch.approvalStatus;
     }

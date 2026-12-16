@@ -107,6 +107,10 @@ export interface CreateMaterialInput {
 
 export interface UpdateMaterialInput {
   title?: string;
+  courseCode?: string;
+  courseTitle?: string;
+  level?: Level;
+  contentType?: ContentType;
   approvalStatus?: ApprovalStatus;
   semester?: Semester;
   session?: string;
@@ -116,12 +120,12 @@ export interface RoleCapabilities {
   role: Role;
   canViewLectureNotes: boolean;
   canViewApprovedPastQuestions: boolean;
-  canViewUnapprovedPastQuestions: boolean;
-  canViewMarkingSchemes: boolean;
-  canViewResults: boolean;
-  canUploadOwnCoursesOnly: boolean;
-  canManageAllNotesAndPastQuestions: boolean;
-  canMutateMarkingSchemesOrResults: boolean;
+  canViewUnapprovedPastQuestions?: boolean;
+  canViewMarkingSchemes?: boolean;
+  canViewResults?: boolean;
+  canUploadOwnCoursesOnly?: boolean;
+  canManageAllNotesAndPastQuestions?: boolean;
+  canMutateMarkingSchemesOrResults?: boolean;
   canSaveMaterials: boolean;
   summary: string;
 }
@@ -161,6 +165,10 @@ export interface AuthService {
       rejectionReason?: string | null;
       assignedCourses?: string[];
     },
+  ): Promise<PublicUser | null>;
+  updateLecturerCourses(
+    userId: string,
+    assignedCourses: string[],
   ): Promise<PublicUser | null>;
   getUserById(userId: string): Promise<PublicUser | null>;
   toPublicUser(user: UserRecord): PublicUser;

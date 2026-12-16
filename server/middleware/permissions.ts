@@ -30,12 +30,12 @@ export function canViewMaterial(
       }
       return {
         allowed: false,
-        reason: 'Students may only access approved past questions.',
+        reason: 'This material is not available to student accounts.',
       };
     }
     return {
       allowed: false,
-      reason: 'Students have no access to marking schemes or results.',
+      reason: 'This material is not available to student accounts.',
     };
   }
 
@@ -43,12 +43,30 @@ export function canViewMaterial(
     if (user.assignedCourses.includes(material.courseCode)) {
       return {
         allowed: true,
-        reason: `Lecturer owns course ${material.courseCode}.`,
+        reason: `Lecturer is assigned to ${material.courseCode}.`,
+      };
+    }
+    if (material.contentType === 'lecture_notes') {
+      return {
+        allowed: true,
+        reason: 'Lecturers may view lecture notes across ECE courses.',
+      };
+    }
+    if (material.contentType === 'past_questions') {
+      if (material.approvalStatus === 'approved') {
+        return {
+          allowed: true,
+          reason: 'Lecturers may view approved past questions across ECE courses.',
+        };
+      }
+      return {
+        allowed: false,
+        reason: 'Pending or rejected past questions are restricted to the course lecturer and admin.',
       };
     }
     return {
       allowed: false,
-      reason: `Lecturers can only access materials for their own assigned courses (${user.assignedCourses.join(', ') || 'none'}).`,
+      reason: `Marking schemes and results are restricted to the lecturer assigned to ${material.courseCode}.`,
     };
   }
 
@@ -195,15 +213,9 @@ export function getRoleCapabilities(user: PublicUser): RoleCapabilities {
       role: 'student',
       canViewLectureNotes: true,
       canViewApprovedPastQuestions: true,
-      canViewUnapprovedPastQuestions: false,
-      canViewMarkingSchemes: false,
-      canViewResults: false,
-      canUploadOwnCoursesOnly: false,
-      canManageAllNotesAndPastQuestions: false,
-      canMutateMarkingSchemesOrResults: false,
       canSaveMaterials: true,
       summary:
-        'View, download, and save lecture notes and approved past questions. No access to marking schemes, results, or unapproved past questions.',
+        'Browse, preview, download, and save lecture notes and approved past questions to your study dashboard.',
     };
   }
 
@@ -219,7 +231,7 @@ export function getRoleCapabilities(user: PublicUser): RoleCapabilities {
       canManageAllNotesAndPastQuestions: false,
       canMutateMarkingSchemesOrResults: true,
       canSaveMaterials: false,
-      summary: `Upload and manage all content types strictly within your assigned courses (${user.assignedCourses.join(', ') || 'none'}).`,
+      summary: `View lecture notes and approved past questions; upload, edit, approve past questions, and manage marking schemes & results strictly for your assigned courses (${user.assignedCourses.join(', ') || 'none'}).`,
     };
   }
 

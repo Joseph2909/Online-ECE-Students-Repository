@@ -10,6 +10,10 @@ export function el(tag, attrs = {}, children = []) {
       node.addEventListener(key.slice(2).toLowerCase(), value);
     } else if (key === 'disabled') {
       node.disabled = Boolean(value);
+    } else if (key === 'checked') {
+      node.checked = Boolean(value);
+    } else if (key === 'hidden') {
+      node.hidden = Boolean(value);
     } else {
       node.setAttribute(key, String(value));
     }

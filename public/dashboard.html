@@ -77,14 +77,14 @@
               <p id="dashboard-subheading" class="page-subtitle"></p>
             </div>
             <div class="action-row">
-              <a
+              <button
                 id="dashboard-upload-btn"
-                href="/materials.html#upload-section"
+                type="button"
                 class="btn btn-primary"
                 hidden
               >
                 Upload Material
-              </a>
+              </button>
               <a href="/materials.html" class="btn">Browse Materials</a>
             </div>
           </div>
@@ -98,6 +98,232 @@
             <div class="kpi-cell"><div class="skeleton-line"></div></div>
             <div class="kpi-cell"><div class="skeleton-line"></div></div>
             <div class="kpi-cell"><div class="skeleton-line"></div></div>
+          </section>
+
+          <section
+            id="student-saved-section"
+            class="surface"
+            hidden
+            aria-labelledby="student-saved-title"
+          >
+            <div class="surface-header">
+              <div>
+                <h2 id="student-saved-title" class="section-title">
+                  Saved Study Materials
+                </h2>
+                <p id="student-saved-caption" class="section-caption">
+                  Your bookmarked lecture notes and approved past questions. Removing a file from your dashboard only unbookmarks it for your account.
+                </p>
+              </div>
+              <div class="segmented" role="group" aria-label="Saved materials view mode">
+                <button
+                  id="saved-view-grid-btn"
+                  type="button"
+                  class="segmented-btn is-active"
+                >
+                  Grid View
+                </button>
+                <button
+                  id="saved-view-list-btn"
+                  type="button"
+                  class="segmented-btn"
+                >
+                  List View
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="student-saved-feedback"
+              class="notice"
+              hidden
+              style="margin-bottom: 16px"
+            ></div>
+
+            <div class="filter-bar" style="margin-bottom: 16px">
+              <div class="field-group">
+                <label for="saved-filter-search" class="field-label">Search Saved Files</label>
+                <input
+                  id="saved-filter-search"
+                  type="search"
+                  class="input"
+                  placeholder="Title, course code (ECE 301), session..."
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="saved-filter-level" class="field-label">Level</label>
+                <select id="saved-filter-level" class="select">
+                  <option value="">All Levels</option>
+                  <option value="100">100 Level</option>
+                  <option value="200">200 Level</option>
+                  <option value="300">300 Level</option>
+                  <option value="400">400 Level</option>
+                  <option value="500">500 Level</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="saved-filter-semester" class="field-label">Semester</label>
+                <select id="saved-filter-semester" class="select">
+                  <option value="">All Semesters</option>
+                  <option value="First">First Semester</option>
+                  <option value="Second">Second Semester</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="saved-filter-type" class="field-label">Content Type</label>
+                <select id="saved-filter-type" class="select">
+                  <option value="">All Types</option>
+                  <option value="lecture_notes">Lecture Notes &amp; Slides</option>
+                  <option value="past_questions">Past Questions</option>
+                </select>
+              </div>
+
+              <button id="saved-filter-reset" type="button" class="btn">Reset</button>
+            </div>
+
+            <div id="student-saved-content">
+              <div class="empty-state">Loading saved materials...</div>
+            </div>
+          </section>
+
+          <section
+            id="lecturer-uploads-section"
+            class="surface"
+            hidden
+            aria-labelledby="lecturer-uploads-title"
+          >
+            <div class="surface-header">
+              <div>
+                <h2 id="lecturer-uploads-title" class="section-title">
+                  My Uploaded Materials
+                </h2>
+                <p id="lecturer-uploads-count" class="section-caption">
+                  Search and filter your uploaded course materials. View, download, edit, approve past questions, or delete records.
+                </p>
+              </div>
+              <a href="/profile.html" class="btn btn-sm">Manage Courses Taught</a>
+            </div>
+
+            <div
+              id="lecturer-uploads-feedback"
+              class="notice"
+              hidden
+              style="margin-bottom: 16px"
+            ></div>
+
+            <div class="filter-bar-extended" style="margin-bottom: 16px">
+              <div class="field-group">
+                <label for="lec-filter-search" class="field-label">Search</label>
+                <input
+                  id="lec-filter-search"
+                  type="search"
+                  class="input"
+                  placeholder="Title, course code, session..."
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="lec-filter-level" class="field-label">Level</label>
+                <select id="lec-filter-level" class="select">
+                  <option value="">All Levels</option>
+                  <option value="100">100 Level</option>
+                  <option value="200">200 Level</option>
+                  <option value="300">300 Level</option>
+                  <option value="400">400 Level</option>
+                  <option value="500">500 Level</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="lec-filter-semester" class="field-label">Semester</label>
+                <select id="lec-filter-semester" class="select">
+                  <option value="">All Semesters</option>
+                  <option value="First">First Semester</option>
+                  <option value="Second">Second Semester</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="lec-filter-type" class="field-label">Content Type</label>
+                <select id="lec-filter-type" class="select">
+                  <option value="">All Types</option>
+                  <option value="lecture_notes">Lecture Notes &amp; Slides</option>
+                  <option value="past_questions">Past Questions</option>
+                  <option value="marking_schemes">Marking Schemes</option>
+                  <option value="results">Results</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="lec-filter-status" class="field-label">Status</label>
+                <select id="lec-filter-status" class="select">
+                  <option value="">All Statuses</option>
+                  <option value="approved">Approved</option>
+                  <option value="pending">Pending Review</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+
+              <button id="lec-filter-reset" type="button" class="btn">Reset</button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Title &amp; File</th>
+                    <th>Course</th>
+                    <th>Level</th>
+                    <th>Semester / Session</th>
+                    <th>Content Type</th>
+                    <th>Status</th>
+                    <th class="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="lecturer-uploads-body">
+                  <tr>
+                    <td colspan="7" class="empty-state">Loading your uploads...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section
+            id="lecturer-pending-pq-section"
+            class="surface"
+            hidden
+            aria-labelledby="lecturer-pending-pq-title"
+          >
+            <div class="surface-header">
+              <div>
+                <h2 id="lecturer-pending-pq-title" class="section-title">
+                  Pending Past Questions in Your Courses
+                </h2>
+                <p class="section-caption">
+                  Past questions uploaded for courses you teach require approval before students can access them.
+                </p>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Title &amp; Uploader</th>
+                    <th>Course</th>
+                    <th>Level</th>
+                    <th>Semester / Session</th>
+                    <th>Status</th>
+                    <th class="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="lecturer-pending-pq-body"></tbody>
+              </table>
+            </div>
           </section>
 
           <section
@@ -133,7 +359,12 @@
             </div>
           </section>
 
-          <section class="surface" aria-labelledby="matrix-title">
+          <section
+            id="permission-matrix-section"
+            class="surface"
+            hidden
+            aria-labelledby="matrix-title"
+          >
             <div class="surface-header">
               <div>
                 <h2 id="matrix-title" class="section-title">
@@ -160,7 +391,12 @@
             </div>
           </section>
 
-          <section class="surface" aria-labelledby="recent-title">
+          <section
+            id="recent-materials-section"
+            class="surface"
+            hidden
+            aria-labelledby="recent-title"
+          >
             <div class="surface-header">
               <div>
                 <h2 id="recent-title" class="section-title">

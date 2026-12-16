@@ -23,6 +23,10 @@ import { courseService } from '../services/courseService.ts';
 import { materialService } from '../services/materialService.ts';
 import { storageService } from '../services/storageService.ts';
 import { buildSamplePdfBuffer } from '../data/pdfGenerator.ts';
+import {
+  MAX_UPLOAD_BYTES,
+  validateUploadedFile,
+} from '../utils/fileValidator.ts';
 import type {
   ApprovalStatus,
   ContentType,
@@ -41,25 +45,10 @@ const VALID_CONTENT_TYPES = new Set<string>([
 ]);
 const VALID_STATUSES = new Set<string>(['pending', 'approved', 'rejected']);
 
-const ALLOWED_UPLOAD_EXTENSIONS = new Map<string, string>([
-  ['.pdf', 'application/pdf'],
-  ['.txt', 'text/plain'],
-  ['.doc', 'application/msword'],
-  [
-    '.docx',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ],
-  ['.ppt', 'application/vnd.ms-powerpoint'],
-  [
-    '.pptx',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  ],
-]);
-
 const uploadMiddleware = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 10 * 1024 * 1024,
+    fileSize: MAX_UPLOAD_BYTES,
     files: 1,
   },
 });
@@ -331,7 +320,48 @@ export function createApiRouter(): Router {
           isAssignedToUser:
             user.role === 'lecturer' && user.assignedCourses.includes(course.code),
         }));
-        res.json({ courses });
+      res.json({ courses });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch(
+    '/profile/courses',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        if (user.role !== 'lecturer') {
+          sendUnauthorizedOrForbidden(
+            res,
+            403,
+            'Only lecturer accounts manage taught courses.',
+          );
+          return;
+        }
+        const assignedCourses = Array.isArray(req.body?.assignedCourses)
+          ? req.body.assignedCourses.map((c: unknown) => String(c))
+          : null;
+        if (!assignedCourses) {
+          res.status(400).json({ error: 'assignedCourses array is required.' });
+          return;
+        }
+
+        const updated = await authService.updateLecturerCourses(
+          user.id,
+          assignedCourses,
+        );
+        if (!updated) {
+          res.status(404).json({ error: 'Lecturer account not found.' });
+          return;
+        }
+        res.json({
+          user: updated,
+          capabilities: getRoleCapabilities(updated),
+        });
       } catch (err) {
         next(err);
       }
@@ -355,6 +385,12 @@ export function createApiRouter(): Router {
 
       const permitted = all.filter((item) => canViewMaterial(user, item).allowed);
 
+      const scopeMine = req.query.scope === 'mine';
+      const statusFilter =
+        typeof req.query.approvalStatus === 'string' &&
+        VALID_STATUSES.has(req.query.approvalStatus)
+          ? (req.query.approvalStatus as ApprovalStatus)
+          : null;
       const levelFilter = req.query.level ? Number(req.query.level) : null;
       const semesterFilter =
         typeof req.query.semester === 'string' && VALID_SEMESTERS.has(req.query.semester)
@@ -375,6 +411,8 @@ export function createApiRouter(): Router {
           : '';
 
       const filtered = permitted.filter((item) => {
+        if (scopeMine && item.uploaderId !== user.id) return false;
+        if (statusFilter && item.approvalStatus !== statusFilter) return false;
         if (levelFilter && item.level !== levelFilter) return false;
         if (semesterFilter && item.semester !== semesterFilter) return false;
         if (contentTypeFilter && item.contentType !== contentTypeFilter) return false;
@@ -395,18 +433,41 @@ export function createApiRouter(): Router {
         }),
       );
 
+      const counts =
+        user.role === 'student'
+          ? {
+              totalAccessible: permitted.length,
+              filteredCount: sanitized.length,
+              lectureNotes: permitted.filter((m) => m.contentType === 'lecture_notes')
+                .length,
+              pastQuestions: permitted.filter((m) => m.contentType === 'past_questions')
+                .length,
+              savedCount: savedIds.size,
+            }
+          : {
+              totalAccessible: permitted.length,
+              filteredCount: sanitized.length,
+              myUploadsCount: permitted.filter((m) => m.uploaderId === user.id).length,
+              pendingPastQuestionsCount: permitted.filter(
+                (m) =>
+                  m.contentType === 'past_questions' &&
+                  m.approvalStatus === 'pending' &&
+                  canManageMaterial(user, m).allowed,
+              ).length,
+              lectureNotes: permitted.filter((m) => m.contentType === 'lecture_notes')
+                .length,
+              pastQuestions: permitted.filter((m) => m.contentType === 'past_questions')
+                .length,
+              markingSchemes: permitted.filter(
+                (m) => m.contentType === 'marking_schemes',
+              ).length,
+              results: permitted.filter((m) => m.contentType === 'results').length,
+              savedCount: savedIds.size,
+            };
+
       res.json({
         materials: sanitized,
-        counts: {
-          totalAccessible: permitted.length,
-          filteredCount: sanitized.length,
-          lectureNotes: permitted.filter((m) => m.contentType === 'lecture_notes').length,
-          pastQuestions: permitted.filter((m) => m.contentType === 'past_questions').length,
-          markingSchemes: permitted.filter((m) => m.contentType === 'marking_schemes')
-            .length,
-          results: permitted.filter((m) => m.contentType === 'results').length,
-          savedCount: savedIds.size,
-        },
+        counts,
       });
     } catch (err) {
       next(err);
@@ -574,24 +635,18 @@ export function createApiRouter(): Router {
         let fileBuffer: Buffer;
 
         if (uploadedFile) {
-          const cleanOriginal = path
-            .basename(uploadedFile.originalname)
-            .replace(/[^a-zA-Z0-9._-]/g, '_');
-          const ext = path.extname(cleanOriginal).toLowerCase();
-          const mappedMime = ALLOWED_UPLOAD_EXTENSIONS.get(ext);
-          if (!mappedMime) {
+          const validation = validateUploadedFile(
+            uploadedFile.originalname,
+            uploadedFile.buffer,
+          );
+          if (!validation.valid || !validation.mimeType || !validation.safeFileName) {
             res.status(400).json({
-              error:
-                'Unsupported file type. Allowed formats: PDF, TXT, DOC, DOCX, PPT, PPTX.',
+              error: validation.error || 'Invalid file format or size.',
             });
             return;
           }
-          if (!uploadedFile.buffer || uploadedFile.buffer.length === 0) {
-            res.status(400).json({ error: 'Uploaded file is empty.' });
-            return;
-          }
-          fileName = cleanOriginal;
-          mimeType = mappedMime;
+          fileName = validation.safeFileName;
+          mimeType = validation.mimeType;
           fileBuffer = uploadedFile.buffer;
         } else if (req.is('multipart/form-data')) {
           res.status(400).json({ error: 'Please select a file to upload.' });
@@ -616,9 +671,7 @@ export function createApiRouter(): Router {
           uploaderId: user.id,
           uploaderName: user.fullName,
           approvalStatus:
-            contentType === 'past_questions' && user.role === 'lecturer'
-              ? 'pending'
-              : 'approved',
+            contentType === 'past_questions' ? 'pending' : 'approved',
           fileName,
           mimeType,
           fileBuffer,
@@ -655,10 +708,60 @@ export function createApiRouter(): Router {
 
         const patch: {
           title?: string;
+          courseCode?: string;
+          courseTitle?: string;
+          level?: Level;
+          contentType?: ContentType;
           approvalStatus?: ApprovalStatus;
           semester?: Semester;
           session?: string;
         } = {};
+
+        const targetCourseCode =
+          typeof req.body?.courseCode === 'string' && req.body.courseCode.trim()
+            ? req.body.courseCode.trim().toUpperCase()
+            : material.courseCode;
+        const targetContentType =
+          typeof req.body?.contentType === 'string' && req.body.contentType.trim()
+            ? req.body.contentType.trim()
+            : material.contentType;
+
+        if (!VALID_CONTENT_TYPES.has(targetContentType)) {
+          res.status(400).json({ error: 'Invalid contentType.' });
+          return;
+        }
+
+        if (
+          targetCourseCode !== material.courseCode ||
+          targetContentType !== material.contentType
+        ) {
+          const targetPerm = canUploadToCourse(
+            user,
+            targetCourseCode,
+            targetContentType as ContentType,
+          );
+          if (!targetPerm.allowed) {
+            sendUnauthorizedOrForbidden(res, 403, targetPerm.reason);
+            return;
+          }
+          const targetCourse = await courseService.getCourseByCode(targetCourseCode);
+          if (!targetCourse) {
+            res.status(404).json({ error: `Course ${targetCourseCode} not found.` });
+            return;
+          }
+          patch.courseCode = targetCourse.code;
+          patch.courseTitle = targetCourse.title;
+          patch.contentType = targetContentType as ContentType;
+        }
+
+        if (req.body?.level !== undefined) {
+          const rawLvl = Number(req.body.level);
+          if (!VALID_LEVELS.has(rawLvl)) {
+            res.status(400).json({ error: 'Level must be 100, 200, 300, 400, or 500.' });
+            return;
+          }
+          patch.level = rawLvl as Level;
+        }
 
         if (typeof req.body?.title === 'string' && req.body.title.trim()) {
           patch.title = req.body.title.trim();
@@ -741,7 +844,12 @@ export function createApiRouter(): Router {
       const all = await materialService.listAllMaterials();
       const savedMaterials = all
         .filter((m) => savedIds.includes(m.id) && canViewMaterial(user, m).allowed)
-        .map(({ storageKey: _storageKey, ...publicFields }) => publicFields);
+        .map(({ storageKey: _storageKey, ...publicFields }) => ({
+          ...publicFields,
+          isSaved: true,
+          canSave: true,
+          canManage: false,
+        }));
 
       res.json({ saved: savedMaterials });
     } catch (err) {
@@ -811,6 +919,13 @@ export function createApiRouter(): Router {
     requireApprovedAccount,
     (req: AuthenticatedRequest, res) => {
     const user = req.user!;
+    if (user.role === 'student') {
+      res.json({
+        capabilities: getRoleCapabilities(user),
+        probes: [],
+      });
+      return;
+    }
     res.json({
       capabilities: getRoleCapabilities(user),
       probes: [

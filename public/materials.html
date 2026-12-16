@@ -114,6 +114,17 @@
                 </div>
 
                 <div class="field-group">
+                  <label for="upload-level" class="field-label">Level</label>
+                  <select id="upload-level" class="select" required>
+                    <option value="100">100 Level</option>
+                    <option value="200">200 Level</option>
+                    <option value="300">300 Level</option>
+                    <option value="400">400 Level</option>
+                    <option value="500">500 Level</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
                   <label for="upload-type" class="field-label">Content Type</label>
                   <select id="upload-type" class="select" required></select>
                 </div>
@@ -138,15 +149,15 @@
                   />
                 </div>
 
-                <div class="field-group">
+                <div class="field-group field-span-2">
                   <label for="upload-file" class="field-label">
-                    Document File (PDF, DOC/DOCX, PPT/PPTX, TXT — max 10 MB)
+                    Document File (PDF, EPUB, PPTX, DOCX, XLS, XLSX — max 25 MB)
                   </label>
                   <input
                     id="upload-file"
                     type="file"
                     class="input"
-                    accept=".pdf,.txt,.doc,.docx,.ppt,.pptx"
+                    accept=".pdf,.epub,.pptx,.docx,.xls,.xlsx"
                     required
                   />
                 </div>
@@ -199,8 +210,6 @@
                   <option value="">All Types</option>
                   <option value="lecture_notes">Lecture Notes &amp; Slides</option>
                   <option value="past_questions">Past Questions</option>
-                  <option value="marking_schemes">Marking Schemes</option>
-                  <option value="results">Results</option>
                 </select>
               </div>
 
@@ -219,6 +228,13 @@
                 </p>
               </div>
             </div>
+
+            <div
+              id="materials-feedback"
+              class="notice"
+              hidden
+              style="margin-bottom: 16px"
+            ></div>
 
             <div class="table-wrap">
               <table class="data-table">
@@ -243,7 +259,12 @@
             </div>
           </section>
 
-          <section class="surface" aria-labelledby="probes-title">
+          <section
+            id="probes-section"
+            class="surface"
+            hidden
+            aria-labelledby="probes-title"
+          >
             <div class="surface-header">
               <div>
                 <h2 id="probes-title" class="section-title">

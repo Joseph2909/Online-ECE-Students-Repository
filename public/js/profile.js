@@ -127,19 +127,41 @@ async function renderRoleScopeSection(user) {
   }
 
   if (user.role === 'lecturer') {
-    if (titleEl) titleEl.textContent = 'Assigned ECE Courses';
+    if (titleEl) titleEl.textContent = 'Courses You Teach';
     if (captionEl) {
       captionEl.textContent =
-        'File uploads and edits are enforced by the server strictly within these courses.';
+        'Select the ECE courses you teach. Uploads, edits, marking schemes, results, and past question approvals are enforced within these courses.';
     }
+
     const res = await apiRequest('/api/courses');
-    const assigned = (res.data?.courses || []).filter((c) => c.isAssignedToUser);
+    const allCourses = res.data?.courses || [];
+    const selectedCodes = new Set(user.assignedCourses || []);
+
+    const feedbackBox = el('div', {
+      id: 'lecturer-courses-feedback',
+      className: 'notice',
+      hidden: true,
+    });
+    feedbackBox.hidden = true;
+    feedbackBox.style.marginBottom = '16px';
+
+    const saveBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-primary',
+      text: 'Save Courses Taught',
+    });
+
+    const summarySpan = el('span', {
+      className: 'cell-meta mono',
+      text: `${selectedCodes.size} course${selectedCodes.size === 1 ? '' : 's'} selected`,
+    });
 
     const tableWrap = el('div', { className: 'table-wrap' });
     tableWrap.appendChild(
       el('table', { className: 'data-table' }, [
         el('thead', {}, [
           el('tr', {}, [
+            el('th', { text: 'Teach' }),
             el('th', { text: 'Course Code' }),
             el('th', { text: 'Course Title' }),
             el('th', { text: 'Level' }),
@@ -149,18 +171,87 @@ async function renderRoleScopeSection(user) {
         el(
           'tbody',
           {},
-          assigned.map((c) =>
-            el('tr', {}, [
+          allCourses.map((c) => {
+            const checkbox = el('input', {
+              type: 'checkbox',
+              className: 'table-checkbox',
+              checked: selectedCodes.has(c.code),
+              'aria-label': `Teach ${c.code} ${c.title}`,
+            });
+            checkbox.addEventListener('change', () => {
+              if (checkbox.checked) {
+                selectedCodes.add(c.code);
+              } else {
+                selectedCodes.delete(c.code);
+              }
+              summarySpan.textContent = `${selectedCodes.size} course${selectedCodes.size === 1 ? '' : 's'} selected`;
+            });
+
+            const row = el('tr', { className: 'course-select-row' }, [
+              el('td', {}, [checkbox]),
               el('td', { className: 'mono cell-title', text: c.code }),
               el('td', { text: c.title }),
               el('td', { className: 'mono', text: `${c.level}L` }),
               el('td', { text: `${c.semester} Semester` }),
-            ]),
-          ),
+            ]);
+
+            row.addEventListener('click', (event) => {
+              if (event.target === checkbox) return;
+              checkbox.checked = !checkbox.checked;
+              checkbox.dispatchEvent(new Event('change'));
+            });
+
+            return row;
+          }),
         ),
       ]),
     );
+
+    saveBtn.addEventListener('click', async () => {
+      feedbackBox.hidden = true;
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      try {
+        const patchRes = await apiRequest('/api/profile/courses', {
+          method: 'PATCH',
+          body: { assignedCourses: Array.from(selectedCodes) },
+        });
+        if (!patchRes.ok || !patchRes.data?.user) {
+          feedbackBox.hidden = false;
+          feedbackBox.className = 'notice notice-error';
+          feedbackBox.textContent =
+            patchRes.data?.error || 'Could not update your taught courses.';
+          return;
+        }
+
+        const updatedUser = patchRes.data.user;
+        user.assignedCourses = updatedUser.assignedCourses;
+        renderProfileIdentity(updatedUser, patchRes.data.capabilities);
+        const sidebarMeta = document.querySelector('.sidebar-user-meta');
+        if (sidebarMeta) {
+          sidebarMeta.textContent = `${roleLabel(updatedUser.role)} · ${updatedUser.assignedCourses.length} Courses`;
+        }
+        feedbackBox.hidden = false;
+        feedbackBox.className = 'notice notice-ok';
+        feedbackBox.textContent =
+          updatedUser.assignedCourses.length > 0
+            ? `Saved ${updatedUser.assignedCourses.length} taught course(s): ${updatedUser.assignedCourses.join(', ')}.`
+            : 'Saved. You currently have 0 ECE courses selected.';
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Courses Taught';
+      }
+    });
+
+    const footerActions = el('div', {
+      className: 'surface-header',
+      style: 'margin-top: 16px; margin-bottom: 0;',
+    }, [summarySpan, saveBtn]);
+
+    container.appendChild(feedbackBox);
     container.appendChild(tableWrap);
+    container.appendChild(footerActions);
     return;
   }
 
