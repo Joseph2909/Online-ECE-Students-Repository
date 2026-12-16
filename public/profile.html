@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Profile — Online Repository for Igbinedion University Okada ECE Students</title>
+    <meta
+      name="description"
+      content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
+    />
+    <meta
+      property="og:title"
+      content="Online Repository for Igbinedion University Okada ECE Students"
+    />
+    <meta
+      property="og:description"
+      content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+      <aside id="app-sidebar" class="sidebar" aria-label="Sidebar"></aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              id="menu-toggle"
+              type="button"
+              class="menu-toggle"
+              aria-label="Open navigation menu"
+              aria-expanded="false"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div id="topbar-breadcrumb" class="breadcrumb">
+              ECE Repository / <strong>Profile</strong>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <span id="topbar-role" class="topbar-role-label"></span>
+            <button id="topbar-signout" type="button" class="btn btn-sm">
+              Sign Out
+            </button>
+          </div>
+        </header>
+
+        <main class="content-container">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Academic Profile</h1>
+              <p class="page-subtitle">
+                Account identity, departmental scope, and role-specific saved materials or assigned courses.
+              </p>
+            </div>
+            <button id="profile-signout-btn" type="button" class="btn">
+              Switch Role / Sign Out
+            </button>
+          </div>
+
+          <section class="surface" aria-labelledby="identity-title">
+            <div class="surface-header">
+              <div>
+                <h2 id="identity-title" class="section-title">Account Identity</h2>
+                <p id="profile-policy-summary" class="section-caption"></p>
+              </div>
+            </div>
+
+            <div id="profile-kv-grid" class="kv-grid"></div>
+          </section>
+
+          <section class="surface" aria-labelledby="profile-scope-title">
+            <div class="surface-header">
+              <div>
+                <h2 id="profile-scope-title" class="section-title">Role Scope</h2>
+                <p id="profile-scope-caption" class="section-caption"></p>
+              </div>
+            </div>
+
+            <div id="profile-scope-body"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div
+      id="preview-modal"
+      class="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="preview-modal-title"
+    >
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3 id="preview-modal-title" class="section-title">Document Preview</h3>
+          <div class="action-row">
+            <a id="preview-modal-download" href="#" class="btn btn-primary btn-sm">
+              Download PDF
+            </a>
+            <button id="preview-modal-close" type="button" class="btn btn-sm">
+              Close
+            </button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <iframe
+            id="preview-modal-frame"
+            class="modal-frame"
+            title="Protected document preview"
+            src="about:blank"
+          ></iframe>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/js/profile.js"></script>
+  </body>
+</html>

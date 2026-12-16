@@ -1,0 +1,876 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import multer from 'multer';
+import {
+  clearSessionCookie,
+  requireAdmin,
+  requireApprovedAccount,
+  requireAuth,
+  requireSameOrigin,
+  setSessionCookie,
+  type AuthenticatedRequest,
+} from '../middleware/auth.ts';
+import {
+  canManageMaterial,
+  canSaveMaterial,
+  canUploadToCourse,
+  canViewMaterial,
+  getRoleCapabilities,
+} from '../middleware/permissions.ts';
+import { authService, signSessionToken } from '../services/authService.ts';
+import { courseService } from '../services/courseService.ts';
+import { materialService } from '../services/materialService.ts';
+import { storageService } from '../services/storageService.ts';
+import { buildSamplePdfBuffer } from '../data/pdfGenerator.ts';
+import type {
+  ApprovalStatus,
+  ContentType,
+  Level,
+  MaterialRecord,
+  Semester,
+} from '../types.ts';
+
+const VALID_LEVELS = new Set<number>([100, 200, 300, 400, 500]);
+const VALID_SEMESTERS = new Set<string>(['First', 'Second']);
+const VALID_CONTENT_TYPES = new Set<string>([
+  'lecture_notes',
+  'past_questions',
+  'marking_schemes',
+  'results',
+]);
+const VALID_STATUSES = new Set<string>(['pending', 'approved', 'rejected']);
+
+const ALLOWED_UPLOAD_EXTENSIONS = new Map<string, string>([
+  ['.pdf', 'application/pdf'],
+  ['.txt', 'text/plain'],
+  ['.doc', 'application/msword'],
+  [
+    '.docx',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ],
+  ['.ppt', 'application/vnd.ms-powerpoint'],
+  [
+    '.pptx',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ],
+]);
+
+const uploadMiddleware = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+    files: 1,
+  },
+});
+
+function handleSingleFileUpload(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!req.is('multipart/form-data')) {
+    next();
+    return;
+  }
+  uploadMiddleware.single('file')(req, res, (err: unknown) => {
+    if (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Invalid file upload request.';
+      res.status(400).json({ error: msg });
+      return;
+    }
+    next();
+  });
+}
+
+function sendUnauthorizedOrForbidden(
+  res: Response,
+  status: number,
+  message: string,
+): void {
+  res.status(status).json({ error: message });
+}
+
+export function createApiRouter(): Router {
+  const router = Router();
+
+  /* ----------------------------- Auth Routes ----------------------------- */
+
+  router.get('/auth/demo-accounts', async (_req, res, next) => {
+    try {
+      const accounts = await authService.listDemoAccounts();
+      res.json({ accounts });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/auth/demo', requireSameOrigin, async (req, res, next) => {
+    try {
+      const accountId =
+        typeof req.body?.accountId === 'string' ? req.body.accountId.trim() : '';
+      if (!accountId) {
+        res.status(400).json({ error: 'Demo accountId is required.' });
+        return;
+      }
+      const user = await authService.loginDemoAccount(accountId);
+      if (!user) {
+        res.status(404).json({ error: 'Demo account not found.' });
+        return;
+      }
+      const token = signSessionToken(user);
+      setSessionCookie(res, token);
+      res.json({ user, capabilities: getRoleCapabilities(user) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/auth/courses-catalog', async (_req, res, next) => {
+    try {
+      const allCourses = await courseService.listCourses();
+      res.json({
+        courses: allCourses.map(({ code, title, level, semester }) => ({
+          code,
+          title,
+          level,
+          semester,
+        })),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/auth/login', requireSameOrigin, async (req, res, next) => {
+    try {
+      const email = typeof req.body?.email === 'string' ? req.body.email : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const rawRole = typeof req.body?.role === 'string' ? req.body.role : undefined;
+      const preferredRole =
+        rawRole === 'student' || rawRole === 'lecturer' ? rawRole : undefined;
+
+      if (!email.trim() || !password) {
+        res.status(400).json({ error: 'Email and password are required.' });
+        return;
+      }
+
+      const result = await authService.loginWithPassword(email, password, preferredRole);
+      if (result.error || !result.user) {
+        res
+          .status(result.statusCode || 401)
+          .json({ error: result.error ?? 'Invalid email or password.' });
+        return;
+      }
+
+      const token = signSessionToken(result.user);
+      setSessionCookie(res, token);
+      res.json({ user: result.user, capabilities: getRoleCapabilities(result.user) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/auth/register', requireSameOrigin, async (req, res, next) => {
+    try {
+      const rawRole = typeof req.body?.role === 'string' ? req.body.role.trim() : '';
+      if (rawRole !== 'student' && rawRole !== 'lecturer') {
+        res.status(400).json({
+          error: 'Role must be either Student or Lecturer.',
+        });
+        return;
+      }
+
+      const fullName =
+        typeof req.body?.fullName === 'string' ? req.body.fullName.trim() : '';
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const identifier =
+        typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
+      const rawLevel = Number(req.body?.level);
+      const assignedCourses = Array.isArray(req.body?.assignedCourses)
+        ? req.body.assignedCourses.map((c: unknown) => String(c))
+        : [];
+
+      if (!fullName || !email || password.length < 6 || !identifier) {
+        res.status(400).json({
+          error:
+            'Full name, @iuokada.edu.ng email, ID number, and a password of at least 6 characters are required.',
+        });
+        return;
+      }
+
+      if (!authService.isInstitutionalEmail(email)) {
+        res.status(400).json({
+          error: 'Only email addresses ending in @iuokada.edu.ng are accepted.',
+        });
+        return;
+      }
+
+      if (rawRole === 'student' && !VALID_LEVELS.has(rawLevel)) {
+        res.status(400).json({ error: 'Level must be 100, 200, 300, 400, or 500.' });
+        return;
+      }
+
+      const result = await authService.registerAccount({
+        role: rawRole,
+        fullName,
+        email,
+        password,
+        identifier,
+        level: rawRole === 'student' ? (rawLevel as Level) : null,
+        assignedCourses: rawRole === 'lecturer' ? assignedCourses : [],
+      });
+
+      if (result.error || !result.user) {
+        res
+          .status(result.statusCode || 409)
+          .json({ error: result.error ?? 'Could not register account.' });
+        return;
+      }
+
+      const token = signSessionToken(result.user);
+      setSessionCookie(res, token);
+      res.status(201).json({
+        user: result.user,
+        capabilities: getRoleCapabilities(result.user),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/auth/logout', requireSameOrigin, (_req, res) => {
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  });
+
+  router.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.user!;
+    res.json({
+      user,
+      capabilities: getRoleCapabilities(user),
+    });
+  });
+
+  /* --------------------------- Admin Lecturer Review --------------------- */
+
+  router.get(
+    '/admin/lecturers',
+    requireAuth,
+    requireApprovedAccount,
+    requireAdmin,
+    async (_req, res, next) => {
+      try {
+        const lecturers = await authService.listLecturerAccounts();
+        const order = { pending: 0, rejected: 1, approved: 2 };
+        lecturers.sort(
+          (a, b) =>
+            (order[a.accountStatus] ?? 3) - (order[b.accountStatus] ?? 3),
+        );
+        res.json({ lecturers });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.patch(
+    '/admin/lecturers/:userId',
+    requireAuth,
+    requireApprovedAccount,
+    requireAdmin,
+    requireSameOrigin,
+    async (req, res, next) => {
+      try {
+        const userId = String(req.params.userId || '');
+        const accountStatus = req.body?.accountStatus;
+        if (accountStatus !== 'approved' && accountStatus !== 'rejected') {
+          res.status(400).json({
+            error: 'accountStatus must be either approved or rejected.',
+          });
+          return;
+        }
+        const rejectionReason =
+          typeof req.body?.rejectionReason === 'string'
+            ? req.body.rejectionReason
+            : null;
+        const assignedCourses = Array.isArray(req.body?.assignedCourses)
+          ? req.body.assignedCourses.map((c: unknown) => String(c))
+          : undefined;
+
+        const updated = await authService.reviewLecturerAccount(userId, {
+          accountStatus,
+          rejectionReason,
+          assignedCourses,
+        });
+        if (!updated) {
+          res.status(404).json({ error: 'Lecturer account not found.' });
+          return;
+        }
+        res.json({ lecturer: updated });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  /* --------------------------- Course Routes ----------------------------- */
+
+  router.get(
+    '/courses',
+    requireAuth,
+    requireApprovedAccount,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const allCourses = await courseService.listCourses();
+        const courses = allCourses.map((course) => ({
+          ...course,
+          isAssignedToUser:
+            user.role === 'lecturer' && user.assignedCourses.includes(course.code),
+        }));
+        res.json({ courses });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  /* -------------------------- Material Routes ---------------------------- */
+
+  router.get(
+    '/materials',
+    requireAuth,
+    requireApprovedAccount,
+    async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const user = req.user!;
+      const all = await materialService.listAllMaterials();
+      const savedIds =
+        user.role === 'student'
+          ? new Set(await materialService.listSavedMaterialIds(user.id))
+          : new Set<string>();
+
+      const permitted = all.filter((item) => canViewMaterial(user, item).allowed);
+
+      const levelFilter = req.query.level ? Number(req.query.level) : null;
+      const semesterFilter =
+        typeof req.query.semester === 'string' && VALID_SEMESTERS.has(req.query.semester)
+          ? (req.query.semester as Semester)
+          : null;
+      const contentTypeFilter =
+        typeof req.query.contentType === 'string' &&
+        VALID_CONTENT_TYPES.has(req.query.contentType)
+          ? (req.query.contentType as ContentType)
+          : null;
+      const courseCodeFilter =
+        typeof req.query.courseCode === 'string' && req.query.courseCode.trim()
+          ? req.query.courseCode.trim().toUpperCase()
+          : null;
+      const searchFilter =
+        typeof req.query.search === 'string'
+          ? req.query.search.trim().toLowerCase()
+          : '';
+
+      const filtered = permitted.filter((item) => {
+        if (levelFilter && item.level !== levelFilter) return false;
+        if (semesterFilter && item.semester !== semesterFilter) return false;
+        if (contentTypeFilter && item.contentType !== contentTypeFilter) return false;
+        if (courseCodeFilter && item.courseCode !== courseCodeFilter) return false;
+        if (searchFilter) {
+          const hay = `${item.title} ${item.courseCode} ${item.courseTitle} ${item.uploaderName} ${item.session}`.toLowerCase();
+          if (!hay.includes(searchFilter)) return false;
+        }
+        return true;
+      });
+
+      const sanitized = filtered.map(
+        ({ storageKey: _storageKey, ...publicFields }) => ({
+          ...publicFields,
+          isSaved: savedIds.has(publicFields.id),
+          canManage: canManageMaterial(user, publicFields as MaterialRecord).allowed,
+          canSave: canSaveMaterial(user, publicFields as MaterialRecord).allowed,
+        }),
+      );
+
+      res.json({
+        materials: sanitized,
+        counts: {
+          totalAccessible: permitted.length,
+          filteredCount: sanitized.length,
+          lectureNotes: permitted.filter((m) => m.contentType === 'lecture_notes').length,
+          pastQuestions: permitted.filter((m) => m.contentType === 'past_questions').length,
+          markingSchemes: permitted.filter((m) => m.contentType === 'marking_schemes')
+            .length,
+          results: permitted.filter((m) => m.contentType === 'results').length,
+          savedCount: savedIds.size,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get(
+    '/materials/:id',
+    requireAuth,
+    requireApprovedAccount,
+    async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const user = req.user!;
+      const materialId = String(req.params.id || '');
+      const material = await materialService.getMaterialById(materialId);
+      if (!material) {
+        res.status(404).json({ error: 'Material not found.' });
+        return;
+      }
+
+      const decision = canViewMaterial(user, material);
+      if (!decision.allowed) {
+        sendUnauthorizedOrForbidden(res, 403, decision.reason);
+        return;
+      }
+
+      const { storageKey: _storageKey, ...publicFields } = material;
+      res.json({
+        material: {
+          ...publicFields,
+          canManage: canManageMaterial(user, material).allowed,
+          canSave: canSaveMaterial(user, material).allowed,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get(
+    '/materials/:id/view',
+    requireAuth,
+    requireApprovedAccount,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const materialId = String(req.params.id || '');
+        const material = await materialService.getMaterialById(materialId);
+        if (!material) {
+          res.status(404).json({ error: 'Material not found.' });
+          return;
+        }
+
+        const decision = canViewMaterial(user, material);
+        if (!decision.allowed) {
+          sendUnauthorizedOrForbidden(res, 403, decision.reason);
+          return;
+        }
+
+        const filePath = await storageService.readPrivateFilePath(material.storageKey);
+        res.setHeader('Content-Type', material.mimeType || 'application/pdf');
+        res.setHeader(
+          'Content-Disposition',
+          `inline; filename="${material.fileName.replace(/"/g, '')}"`,
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        fs.createReadStream(filePath).pipe(res);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    '/materials/:id/download',
+    requireAuth,
+    requireApprovedAccount,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const materialId = String(req.params.id || '');
+        const material = await materialService.getMaterialById(materialId);
+        if (!material) {
+          res.status(404).json({ error: 'Material not found.' });
+          return;
+        }
+
+        const decision = canViewMaterial(user, material);
+        if (!decision.allowed) {
+          sendUnauthorizedOrForbidden(res, 403, decision.reason);
+          return;
+        }
+
+        const filePath = await storageService.readPrivateFilePath(material.storageKey);
+        res.setHeader('Content-Type', material.mimeType || 'application/pdf');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${material.fileName.replace(/"/g, '')}"`,
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        fs.createReadStream(filePath).pipe(res);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/materials',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    handleSingleFileUpload,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+        const courseCode =
+          typeof req.body?.courseCode === 'string'
+            ? req.body.courseCode.trim().toUpperCase()
+            : '';
+        const session =
+          typeof req.body?.session === 'string' ? req.body.session.trim() : '2025/2026';
+        const contentType =
+          typeof req.body?.contentType === 'string' ? req.body.contentType : '';
+        const semester =
+          typeof req.body?.semester === 'string' ? req.body.semester : 'First';
+        const rawLevel = Number(req.body?.level);
+
+        if (!VALID_CONTENT_TYPES.has(contentType)) {
+          res.status(400).json({ error: 'Invalid contentType.' });
+          return;
+        }
+
+        const uploadCheck = canUploadToCourse(
+          user,
+          courseCode,
+          contentType as ContentType,
+        );
+        if (!uploadCheck.allowed) {
+          sendUnauthorizedOrForbidden(res, 403, uploadCheck.reason);
+          return;
+        }
+
+        const course = await courseService.getCourseByCode(courseCode);
+        if (!course) {
+          res.status(404).json({ error: `Course ${courseCode} not found.` });
+          return;
+        }
+
+        if (!title) {
+          res.status(400).json({ error: 'Material title is required.' });
+          return;
+        }
+        if (!VALID_SEMESTERS.has(semester)) {
+          res.status(400).json({ error: 'Semester must be First or Second.' });
+          return;
+        }
+
+        const level = VALID_LEVELS.has(rawLevel) ? (rawLevel as Level) : course.level;
+        const uploadedFile = req.file;
+
+        let fileName = `${course.code.replace(/\s+/g, '')}_${Date.now()}.pdf`;
+        let mimeType = 'application/pdf';
+        let fileBuffer: Buffer;
+
+        if (uploadedFile) {
+          const cleanOriginal = path
+            .basename(uploadedFile.originalname)
+            .replace(/[^a-zA-Z0-9._-]/g, '_');
+          const ext = path.extname(cleanOriginal).toLowerCase();
+          const mappedMime = ALLOWED_UPLOAD_EXTENSIONS.get(ext);
+          if (!mappedMime) {
+            res.status(400).json({
+              error:
+                'Unsupported file type. Allowed formats: PDF, TXT, DOC, DOCX, PPT, PPTX.',
+            });
+            return;
+          }
+          if (!uploadedFile.buffer || uploadedFile.buffer.length === 0) {
+            res.status(400).json({ error: 'Uploaded file is empty.' });
+            return;
+          }
+          fileName = cleanOriginal;
+          mimeType = mappedMime;
+          fileBuffer = uploadedFile.buffer;
+        } else if (req.is('multipart/form-data')) {
+          res.status(400).json({ error: 'Please select a file to upload.' });
+          return;
+        } else {
+          fileBuffer = buildSamplePdfBuffer([
+            'Igbinedion University Okada - Department of ECE',
+            `${course.code}: ${course.title}`,
+            `Title: ${title}`,
+            `Uploaded by: ${user.fullName} (${user.role})`,
+          ]);
+        }
+
+        const created = await materialService.createMaterial({
+          title,
+          courseCode: course.code,
+          courseTitle: course.title,
+          level,
+          semester: semester as Semester,
+          session: session || '2025/2026',
+          contentType: contentType as ContentType,
+          uploaderId: user.id,
+          uploaderName: user.fullName,
+          approvalStatus:
+            contentType === 'past_questions' && user.role === 'lecturer'
+              ? 'pending'
+              : 'approved',
+          fileName,
+          mimeType,
+          fileBuffer,
+        });
+
+        const { storageKey: _storageKey, ...publicFields } = created;
+        res.status(201).json({ material: publicFields });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.patch(
+    '/materials/:id',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const materialId = String(req.params.id || '');
+        const material = await materialService.getMaterialById(materialId);
+        if (!material) {
+          res.status(404).json({ error: 'Material not found.' });
+          return;
+        }
+
+        const decision = canManageMaterial(user, material);
+        if (!decision.allowed) {
+          sendUnauthorizedOrForbidden(res, 403, decision.reason);
+          return;
+        }
+
+        const patch: {
+          title?: string;
+          approvalStatus?: ApprovalStatus;
+          semester?: Semester;
+          session?: string;
+        } = {};
+
+        if (typeof req.body?.title === 'string' && req.body.title.trim()) {
+          patch.title = req.body.title.trim();
+        }
+        if (typeof req.body?.approvalStatus === 'string') {
+          if (!VALID_STATUSES.has(req.body.approvalStatus)) {
+            res.status(400).json({ error: 'Invalid approvalStatus.' });
+            return;
+          }
+          patch.approvalStatus = req.body.approvalStatus as ApprovalStatus;
+        }
+        if (typeof req.body?.semester === 'string') {
+          if (!VALID_SEMESTERS.has(req.body.semester)) {
+            res.status(400).json({ error: 'Invalid semester.' });
+            return;
+          }
+          patch.semester = req.body.semester as Semester;
+        }
+        if (typeof req.body?.session === 'string' && req.body.session.trim()) {
+          patch.session = req.body.session.trim();
+        }
+
+        const updated = await materialService.updateMaterial(material.id, patch);
+        if (!updated) {
+          res.status(404).json({ error: 'Material not found.' });
+          return;
+        }
+        const { storageKey: _storageKey, ...publicFields } = updated;
+        res.json({ material: publicFields });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/materials/:id',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const materialId = String(req.params.id || '');
+        const material = await materialService.getMaterialById(materialId);
+        if (!material) {
+          res.status(404).json({ error: 'Material not found.' });
+          return;
+        }
+
+        const decision = canManageMaterial(user, material);
+        if (!decision.allowed) {
+          sendUnauthorizedOrForbidden(res, 403, decision.reason);
+          return;
+        }
+
+        await materialService.deleteMaterial(material.id);
+        res.json({ deleted: true, id: material.id });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  /* ------------------------- Saved Bookmarks ----------------------------- */
+
+  router.get(
+    '/saved',
+    requireAuth,
+    requireApprovedAccount,
+    async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const user = req.user!;
+      if (user.role !== 'student') {
+        res.json({ saved: [] });
+        return;
+      }
+
+      const savedIds = await materialService.listSavedMaterialIds(user.id);
+      const all = await materialService.listAllMaterials();
+      const savedMaterials = all
+        .filter((m) => savedIds.includes(m.id) && canViewMaterial(user, m).allowed)
+        .map(({ storageKey: _storageKey, ...publicFields }) => publicFields);
+
+      res.json({ saved: savedMaterials });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/saved/:materialId',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const materialId = String(req.params.materialId || '');
+        const material = await materialService.getMaterialById(materialId);
+        if (!material) {
+          res.status(404).json({ error: 'Material not found.' });
+          return;
+        }
+
+        const decision = canSaveMaterial(user, material);
+        if (!decision.allowed) {
+          sendUnauthorizedOrForbidden(res, 403, decision.reason);
+          return;
+        }
+
+        const record = await materialService.saveMaterial(user.id, material.id);
+        res.status(201).json({ saved: record });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/saved/:materialId',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const materialId = String(req.params.materialId || '');
+        if (user.role !== 'student') {
+          sendUnauthorizedOrForbidden(
+            res,
+            403,
+            'Only students maintain saved material bookmarks.',
+          );
+          return;
+        }
+        const removed = await materialService.unsaveMaterial(user.id, materialId);
+        res.json({ removed, materialId });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  /* ---------------------- Permission Verification Probes ----------------- */
+
+  router.get(
+    '/permissions/summary',
+    requireAuth,
+    requireApprovedAccount,
+    (req: AuthenticatedRequest, res) => {
+    const user = req.user!;
+    res.json({
+      capabilities: getRoleCapabilities(user),
+      probes: [
+        {
+          id: 'probe-marking-scheme-read',
+          label: 'Read ECE 301 Marking Scheme',
+          method: 'GET',
+          endpoint: '/api/materials/mat-ece301-scheme-01',
+          body: null,
+          rule: 'Students blocked (403); owning Lecturer & Admin audit allowed (200).',
+        },
+        {
+          id: 'probe-results-read',
+          label: 'Read ECE 201 Results Sheet',
+          method: 'GET',
+          endpoint: '/api/materials/mat-ece201-results-01',
+          body: null,
+          rule: 'Students & non-owning Lecturers blocked (403); owning Lecturer & Admin audit allowed (200).',
+        },
+        {
+          id: 'probe-pending-pq-read',
+          label: 'Read Pending ECE 305 Past Question',
+          method: 'GET',
+          endpoint: '/api/materials/mat-ece305-pq-pending',
+          body: null,
+          rule: 'Students blocked until approved (403); ECE 305 Lecturer & Admin allowed (200).',
+        },
+        {
+          id: 'probe-cross-course-edit',
+          label: 'Modify ECE 201 Lecture Note (Cross-Course Ownership Check)',
+          method: 'PATCH',
+          endpoint: '/api/materials/mat-ece201-notes-01',
+          body: { title: 'Module 2: Nodal, Mesh Analysis & Thevenin Equivalents' },
+          rule: 'Students & unassigned Lecturers blocked (403); ECE 201 Lecturer & Admin allowed (200).',
+        },
+        {
+          id: 'probe-results-mutate',
+          label: 'Modify ECE 301 Results Sheet (Audit Lock Check)',
+          method: 'PATCH',
+          endpoint: '/api/materials/mat-ece301-results-01',
+          body: { approvalStatus: 'approved' },
+          rule: 'Admin is view-only audit on results (403); Students blocked (403); owning Lecturer allowed (200).',
+        },
+        {
+          id: 'probe-cross-course-upload',
+          label: 'Upload Note to ECE 201 (Cross-Course Upload Check)',
+          method: 'POST',
+          endpoint: '/api/materials',
+          body: {
+            title: 'Test Upload to ECE 201',
+            courseCode: 'ECE 201',
+            contentType: 'lecture_notes',
+            semester: 'First',
+            session: '2025/2026',
+          },
+          rule: 'Students & unassigned Lecturers blocked (403); ECE 201 Lecturer & Admin allowed (201).',
+        },
+      ],
+    });
+  });
+
+  return router;
+}

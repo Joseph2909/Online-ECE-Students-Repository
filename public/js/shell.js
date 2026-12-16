@@ -1,0 +1,187 @@
+import { apiRequest } from './api.js';
+import { clearChildren, el, roleLabel } from './dom.js';
+
+function createNavIcon(kind) {
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('nav-icon');
+
+  const path = document.createElementNS(svgNS, 'path');
+  if (kind === 'dashboard') {
+    path.setAttribute('d', 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z');
+  } else if (kind === 'materials') {
+    path.setAttribute('d', 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z');
+  } else {
+    path.setAttribute('d', 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z');
+  }
+  svg.appendChild(path);
+  return svg;
+}
+
+export function openPreviewModal(material) {
+  const overlay = document.getElementById('preview-modal');
+  const titleEl = document.getElementById('preview-modal-title');
+  const frameEl = document.getElementById('preview-modal-frame');
+  const downloadBtn = document.getElementById('preview-modal-download');
+  if (!overlay || !titleEl || !frameEl || !downloadBtn) return;
+
+  titleEl.textContent = `${material.courseCode} — ${material.title}`;
+  frameEl.src = `/api/materials/${encodeURIComponent(material.id)}/view`;
+  downloadBtn.href = `/api/materials/${encodeURIComponent(material.id)}/download`;
+  overlay.classList.add('is-open');
+}
+
+export function closePreviewModal() {
+  const overlay = document.getElementById('preview-modal');
+  const frameEl = document.getElementById('preview-modal-frame');
+  if (!overlay || !frameEl) return;
+  overlay.classList.remove('is-open');
+  frameEl.src = 'about:blank';
+}
+
+export async function initAppShell({ activeNav, breadcrumbText }) {
+  const meResult = await apiRequest('/api/auth/me');
+  if (!meResult.ok || !meResult.data?.user) {
+    window.location.href = '/login.html';
+    return null;
+  }
+
+  const { user, capabilities } = meResult.data;
+  if (user.accountStatus !== 'approved') {
+    window.location.href = '/pending.html';
+    return null;
+  }
+
+  const sidebar = document.getElementById('app-sidebar');
+  const backdrop = document.getElementById('sidebar-backdrop');
+  const menuToggle = document.getElementById('menu-toggle');
+  const breadcrumbEl = document.getElementById('topbar-breadcrumb');
+  const topbarRoleEl = document.getElementById('topbar-role');
+  const topbarSignout = document.getElementById('topbar-signout');
+
+  if (sidebar) {
+    clearChildren(sidebar);
+
+    const brand = el('div', { className: 'sidebar-brand' }, [
+      el('a', { href: '/dashboard.html', className: 'brand-mark' }, [
+        el('span', { className: 'brand-monogram', text: 'ECE' }),
+        el('span', {}, [
+          el('span', { className: 'brand-title', text: 'IUO ECE Repository' }),
+          el('span', {
+            className: 'brand-subtitle',
+            text: 'Igbinedion University Okada',
+          }),
+        ]),
+      ]),
+    ]);
+
+    const navItems = [
+      { id: 'dashboard', label: 'Dashboard', href: '/dashboard.html' },
+      { id: 'materials', label: 'Materials', href: '/materials.html' },
+      { id: 'profile', label: 'Profile', href: '/profile.html' },
+    ];
+
+    const nav = el('nav', { className: 'sidebar-nav', 'aria-label': 'Primary' }, [
+      el('div', { className: 'nav-section-label', text: 'Navigation' }),
+      ...navItems.map((item) =>
+        el(
+          'a',
+          {
+            href: item.href,
+            className: `nav-link${activeNav === item.id ? ' is-active' : ''}`,
+          },
+          [createNavIcon(item.id), el('span', { text: item.label })],
+        ),
+      ),
+    ]);
+
+    const roleMeta =
+      user.role === 'student' && user.level
+        ? `${roleLabel(user.role)} · ${user.level} Level`
+        : user.role === 'lecturer'
+          ? `${roleLabel(user.role)} · ${user.assignedCourses.length} Courses`
+          : `${roleLabel(user.role)} · Department Audit`;
+
+    const handleLogout = async () => {
+      await apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
+      window.location.href = '/login.html';
+    };
+
+    const footer = el('div', { className: 'sidebar-footer' }, [
+      el('div', { className: 'sidebar-user-name', text: user.fullName }),
+      el('div', { className: 'sidebar-user-meta', text: roleMeta }),
+      el('div', { className: 'sidebar-actions' }, [
+        el('button', {
+          type: 'button',
+          className: 'btn btn-sm btn-full',
+          text: 'Switch Role / Sign Out',
+          onClick: handleLogout,
+        }),
+      ]),
+    ]);
+
+    sidebar.appendChild(brand);
+    sidebar.appendChild(nav);
+    sidebar.appendChild(footer);
+  }
+
+  if (breadcrumbEl) {
+    clearChildren(breadcrumbEl);
+    breadcrumbEl.appendChild(document.createTextNode('ECE Repository / '));
+    breadcrumbEl.appendChild(el('strong', { text: breadcrumbText }));
+  }
+
+  if (topbarRoleEl) {
+    topbarRoleEl.textContent = `Signed in as ${roleLabel(user.role)}`;
+  }
+
+  if (topbarSignout) {
+    topbarSignout.addEventListener('click', async () => {
+      await apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
+      window.location.href = '/login.html';
+    });
+  }
+
+  const closeDrawer = () => {
+    sidebar?.classList.remove('is-open');
+    backdrop?.classList.remove('is-open');
+    menuToggle?.setAttribute('aria-expanded', 'false');
+  };
+
+  if (menuToggle && sidebar && backdrop) {
+    menuToggle.addEventListener('click', () => {
+      const open = sidebar.classList.toggle('is-open');
+      backdrop.classList.toggle('is-open', open);
+      menuToggle.setAttribute('aria-expanded', String(open));
+    });
+    backdrop.addEventListener('click', closeDrawer);
+  }
+
+  const modalCloseBtn = document.getElementById('preview-modal-close');
+  const modalOverlay = document.getElementById('preview-modal');
+  if (modalCloseBtn) {
+    modalCloseBtn.addEventListener('click', closePreviewModal);
+  }
+  if (modalOverlay) {
+    modalOverlay.addEventListener('click', (event) => {
+      if (event.target === modalOverlay) {
+        closePreviewModal();
+      }
+    });
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      closeDrawer();
+      closePreviewModal();
+    }
+  });
+
+  return { user, capabilities };
+}

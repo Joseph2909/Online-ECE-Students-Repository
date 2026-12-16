@@ -1,0 +1,78 @@
+import { apiRequest } from './api.js';
+import { clearChildren, el } from './dom.js';
+
+const headingEl = document.getElementById('status-heading');
+const noticeEl = document.getElementById('status-notice');
+const detailsEl = document.getElementById('status-details');
+const refreshBtn = document.getElementById('status-refresh-btn');
+const signoutBtn = document.getElementById('status-signout-btn');
+
+async function loadAccountStatus() {
+  const res = await apiRequest('/api/auth/me');
+  if (!res.ok || !res.data?.user) {
+    window.location.href = '/login.html';
+    return;
+  }
+
+  const user = res.data.user;
+
+  if (user.accountStatus === 'approved') {
+    window.location.href = '/dashboard.html';
+    return;
+  }
+
+  if (detailsEl) {
+    clearChildren(detailsEl);
+    const items = [
+      { label: 'Full Name', value: user.fullName },
+      { label: 'Email', value: user.email, mono: true },
+      { label: 'Staff ID', value: user.identifier, mono: true },
+      {
+        label: 'Requested Courses',
+        value: user.assignedCourses?.length
+          ? user.assignedCourses.join(', ')
+          : 'None selected',
+        mono: true,
+      },
+    ];
+    for (const item of items) {
+      detailsEl.appendChild(
+        el('div', {}, [
+          el('div', { className: 'kv-label', text: item.label }),
+          el('div', {
+            className: `kv-value${item.mono ? ' mono' : ''}`,
+            text: item.value,
+          }),
+        ]),
+      );
+    }
+  }
+
+  if (user.accountStatus === 'rejected') {
+    if (headingEl) headingEl.textContent = 'Lecturer Account Declined';
+    if (noticeEl) {
+      noticeEl.className = 'notice notice-error';
+      noticeEl.textContent =
+        user.rejectionReason ||
+        'Your lecturer account application was declined by the department administrator.';
+    }
+    if (refreshBtn) refreshBtn.hidden = true;
+    return;
+  }
+
+  if (headingEl) headingEl.textContent = 'Lecturer Account Pending Approval';
+  if (noticeEl) {
+    noticeEl.className = 'notice notice-accent';
+    noticeEl.textContent =
+      'Your lecturer registration has been received and is awaiting approval from the department administrator. Repository features remain locked until approved.';
+  }
+  if (refreshBtn) refreshBtn.hidden = false;
+}
+
+refreshBtn?.addEventListener('click', loadAccountStatus);
+signoutBtn?.addEventListener('click', async () => {
+  await apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
+  window.location.href = '/login.html';
+});
+
+loadAccountStatus();

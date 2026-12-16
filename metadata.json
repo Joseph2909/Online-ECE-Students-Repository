@@ -1,0 +1,6 @@
+{
+  "name": "Online Repository for Igbinedion University Okada ECE Students",
+  "description": "Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

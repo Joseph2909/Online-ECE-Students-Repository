@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Account Status — Online Repository for Igbinedion University Okada ECE Students</title>
+    <meta
+      name="description"
+      content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
+    />
+    <meta
+      property="og:title"
+      content="Online Repository for Igbinedion University Okada ECE Students"
+    />
+    <meta
+      property="og:description"
+      content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+  </head>
+  <body>
+    <main class="auth-page">
+      <section
+        class="surface"
+        style="width: 100%; max-width: 560px"
+        aria-labelledby="status-heading"
+      >
+        <div class="surface-header">
+          <div>
+            <h1 id="status-heading" class="page-title">Checking Account Status</h1>
+            <p class="section-caption">
+              IUO Department of Electrical &amp; Computer Engineering
+            </p>
+          </div>
+        </div>
+
+        <div id="status-notice" class="notice">Verifying your account status...</div>
+
+        <div id="status-details" class="kv-grid" style="margin-top: 20px"></div>
+
+        <div class="action-row" style="margin-top: 24px; justify-content: flex-start">
+          <button id="status-refresh-btn" type="button" class="btn btn-primary">
+            Refresh Status
+          </button>
+          <button id="status-signout-btn" type="button" class="btn">
+            Sign Out
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/js/pending.js"></script>
+  </body>
+</html>

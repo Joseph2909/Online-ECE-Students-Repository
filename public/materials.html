@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Materials — Online Repository for Igbinedion University Okada ECE Students</title>
+    <meta
+      name="description"
+      content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
+    />
+    <meta
+      property="og:title"
+      content="Online Repository for Igbinedion University Okada ECE Students"
+    />
+    <meta
+      property="og:description"
+      content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+      <aside id="app-sidebar" class="sidebar" aria-label="Sidebar"></aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              id="menu-toggle"
+              type="button"
+              class="menu-toggle"
+              aria-label="Open navigation menu"
+              aria-expanded="false"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div id="topbar-breadcrumb" class="breadcrumb">
+              ECE Repository / <strong>Materials</strong>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <span id="topbar-role" class="topbar-role-label"></span>
+            <button id="topbar-signout" type="button" class="btn btn-sm">
+              Sign Out
+            </button>
+          </div>
+        </header>
+
+        <main class="content-container">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Academic Materials Directory</h1>
+              <p class="page-subtitle">
+                Sample repository catalog across 100L–500L ECE courses. Files are served exclusively through authenticated API routes from private storage.
+              </p>
+            </div>
+            <a id="materials-upload-cta" href="#upload-section" class="btn btn-primary" hidden>
+              Upload Material
+            </a>
+          </div>
+
+          <section id="upload-section" class="surface" hidden aria-labelledby="upload-title">
+            <div class="surface-header">
+              <div>
+                <h2 id="upload-title" class="section-title">
+                  Upload Course Material
+                </h2>
+                <p id="upload-scope-caption" class="section-caption"></p>
+              </div>
+            </div>
+
+            <div id="upload-feedback" class="notice" hidden style="margin-bottom: 16px"></div>
+
+            <form id="upload-form" class="form-stack">
+              <div class="upload-grid">
+                <div class="field-group">
+                  <label for="upload-title-input" class="field-label">Material Title</label>
+                  <input
+                    id="upload-title-input"
+                    type="text"
+                    class="input"
+                    placeholder="e.g. Week 6: Laplace Transform Applications"
+                    required
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="upload-course" class="field-label">Course</label>
+                  <select id="upload-course" class="select" required></select>
+                </div>
+
+                <div class="field-group">
+                  <label for="upload-type" class="field-label">Content Type</label>
+                  <select id="upload-type" class="select" required></select>
+                </div>
+
+                <div class="field-group">
+                  <label for="upload-semester" class="field-label">Semester</label>
+                  <select id="upload-semester" class="select" required>
+                    <option value="First">First Semester</option>
+                    <option value="Second">Second Semester</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="upload-session" class="field-label">Academic Session</label>
+                  <input
+                    id="upload-session"
+                    type="text"
+                    class="input mono"
+                    value="2025/2026"
+                    placeholder="2025/2026"
+                    required
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="upload-file" class="field-label">
+                    Document File (PDF, DOC/DOCX, PPT/PPTX, TXT — max 10 MB)
+                  </label>
+                  <input
+                    id="upload-file"
+                    type="file"
+                    class="input"
+                    accept=".pdf,.txt,.doc,.docx,.ppt,.pptx"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="action-row">
+                <button id="upload-submit-btn" type="submit" class="btn btn-primary">
+                  Upload File to Private Storage
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="surface surface-compact" aria-label="Filter materials">
+            <div class="filter-bar">
+              <div class="field-group">
+                <label for="filter-search" class="field-label">Search</label>
+                <input
+                  id="filter-search"
+                  type="search"
+                  class="input"
+                  placeholder="Title, course code (ECE 301), uploader..."
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="filter-level" class="field-label">Level</label>
+                <select id="filter-level" class="select">
+                  <option value="">All Levels</option>
+                  <option value="100">100 Level</option>
+                  <option value="200">200 Level</option>
+                  <option value="300">300 Level</option>
+                  <option value="400">400 Level</option>
+                  <option value="500">500 Level</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="filter-semester" class="field-label">Semester</label>
+                <select id="filter-semester" class="select">
+                  <option value="">All Semesters</option>
+                  <option value="First">First Semester</option>
+                  <option value="Second">Second Semester</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="filter-type" class="field-label">Content Type</label>
+                <select id="filter-type" class="select">
+                  <option value="">All Types</option>
+                  <option value="lecture_notes">Lecture Notes &amp; Slides</option>
+                  <option value="past_questions">Past Questions</option>
+                  <option value="marking_schemes">Marking Schemes</option>
+                  <option value="results">Results</option>
+                </select>
+              </div>
+
+              <button id="filter-reset" type="button" class="btn">Reset</button>
+            </div>
+          </section>
+
+          <section class="surface" aria-labelledby="materials-list-title">
+            <div class="surface-header">
+              <div>
+                <h2 id="materials-list-title" class="section-title">
+                  Permitted Materials
+                </h2>
+                <p id="materials-result-count" class="section-caption">
+                  Loading records...
+                </p>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Title &amp; File</th>
+                    <th>Course</th>
+                    <th>Level</th>
+                    <th>Semester / Session</th>
+                    <th>Content Type</th>
+                    <th>Uploader / Date</th>
+                    <th>Approval Status</th>
+                    <th class="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="materials-table-body">
+                  <tr>
+                    <td colspan="8" class="empty-state">Loading materials...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="surface" aria-labelledby="probes-title">
+            <div class="surface-header">
+              <div>
+                <h2 id="probes-title" class="section-title">
+                  Live Server Permission Verification
+                </h2>
+                <p class="section-caption">
+                  Send real requests to protected endpoints to verify how the server middleware enforces role, approval, and course-ownership boundaries.
+                </p>
+              </div>
+            </div>
+
+            <div id="permission-probes-list" class="probe-list"></div>
+            <pre id="probe-output" class="probe-result" hidden></pre>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div
+      id="preview-modal"
+      class="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="preview-modal-title"
+    >
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3 id="preview-modal-title" class="section-title">Document Preview</h3>
+          <div class="action-row">
+            <a id="preview-modal-download" href="#" class="btn btn-primary btn-sm">
+              Download PDF
+            </a>
+            <button id="preview-modal-close" type="button" class="btn btn-sm">
+              Close
+            </button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <iframe
+            id="preview-modal-frame"
+            class="modal-frame"
+            title="Protected document preview"
+            src="about:blank"
+          ></iframe>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/js/materials.js"></script>
+  </body>
+</html>
