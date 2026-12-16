@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { attachUser, type AuthenticatedRequest } from './server/middleware/auth.ts';
@@ -7,6 +8,16 @@ import './server/services/localStore.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
+const SUPABASE_CLIENT_PATH = path.resolve(process.cwd(), 'src', 'supabaseClient.js');
+const SUPABASE_UMD_PATH = path.resolve(
+  process.cwd(),
+  'node_modules',
+  '@supabase',
+  'supabase-js',
+  'dist',
+  'umd',
+  'supabase.js',
+);
 
 const app = express();
 app.set('trust proxy', 1);
@@ -29,6 +40,24 @@ app.use('/api', createApiRouter());
 
 app.use('/api', (_req: Request, res: Response) => {
   res.status(404).json({ error: 'API route not found.' });
+});
+
+app.get('/src/supabaseClient.js', (_req: Request, res: Response) => {
+  res.type('application/javascript');
+  res.sendFile(SUPABASE_CLIENT_PATH);
+});
+
+let cachedSupabaseEsm: string | null = null;
+app.get('/vendor/supabase-js.js', (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!cachedSupabaseEsm) {
+      const umdSource = fs.readFileSync(SUPABASE_UMD_PATH, 'utf8');
+      cachedSupabaseEsm = `${umdSource}\nexport const createClient = supabase.createClient;\nexport default supabase;\n`;
+    }
+    res.type('application/javascript').send(cachedSupabaseEsm);
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.get('/', (req: AuthenticatedRequest, res: Response) => {

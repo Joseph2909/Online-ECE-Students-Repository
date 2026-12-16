@@ -192,6 +192,14 @@ export interface AuthService {
     level?: Level | null;
     assignedCourses?: string[];
   }): Promise<{ user?: PublicUser; error?: string; statusCode?: number }>;
+  loginOrCreateSupabaseUser(input: {
+    email: string;
+    fullName?: string;
+    role?: 'student' | 'lecturer';
+    identifier?: string;
+    level?: Level | null;
+    assignedCourses?: string[];
+  }): Promise<{ user?: PublicUser; error?: string; statusCode?: number }>;
   requestEmailVerification(
     userId: string,
   ): Promise<{ mode: 'local_bypass' | 'supabase_required'; verified: boolean }>;

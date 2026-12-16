@@ -372,6 +372,70 @@ class LocalAuthService implements AuthService {
     return this.toPublicUser(removed);
   }
 
+  async loginOrCreateSupabaseUser(input: {
+    email: string;
+    fullName?: string;
+    role?: 'student' | 'lecturer';
+    identifier?: string;
+    level?: Level | null;
+    assignedCourses?: string[];
+  }): Promise<{ user?: PublicUser; error?: string; statusCode?: number }> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      return { statusCode: 400, error: 'Verified email address is required.' };
+    }
+
+    const adminCreds = getEnvAdminCredentials();
+    if (adminCreds && timingSafeTextEqual(normalizedEmail, adminCreds.email)) {
+      return { user: buildEnvAdminPublicUser(adminCreds.email) };
+    }
+
+    const existing = localDb.users.find(
+      (u) => u.email.toLowerCase() === normalizedEmail,
+    );
+    if (existing) {
+      return { user: this.toPublicUser(existing) };
+    }
+
+    const role: 'student' | 'lecturer' =
+      input.role === 'lecturer' ? 'lecturer' : 'student';
+    const isStudent = role === 'student';
+    const validCourseCodes = new Set(localDb.courses.map((c) => c.code));
+    const safeCourses = Array.isArray(input.assignedCourses)
+      ? input.assignedCourses
+          .map((c) => String(c).trim().toUpperCase())
+          .filter((c) => validCourseCodes.has(c))
+      : [];
+
+    const defaultName = normalizedEmail.split('@')[0] || 'IUO User';
+    const newUser: UserRecord = {
+      id: `user-${role}-${crypto.randomUUID().slice(0, 8)}`,
+      fullName: (input.fullName || '').trim() || defaultName,
+      email: normalizedEmail,
+      passwordHash: '',
+      passwordSalt: '',
+      role,
+      accountStatus: isStudent ? 'approved' : 'pending',
+      rejectionReason: null,
+      emailVerified: true,
+      identifier:
+        (input.identifier || '').trim() ||
+        (isStudent ? 'IUO/ENG/ECE/NEW' : 'IUO/STAFF/ECE/NEW'),
+      department: 'Electrical & Computer Engineering',
+      level:
+        isStudent && input.level && [100, 200, 300, 400, 500].includes(input.level)
+          ? input.level
+          : isStudent
+            ? 300
+            : null,
+      assignedCourses: isStudent ? [] : safeCourses,
+      isDemoAccount: false,
+    };
+
+    localDb.users.push(newUser);
+    return { user: this.toPublicUser(newUser) };
+  }
+
   async getUserById(userId: string): Promise<PublicUser | null> {
     if (userId === ADMIN_USER_ID) {
       const adminCreds = getEnvAdminCredentials();

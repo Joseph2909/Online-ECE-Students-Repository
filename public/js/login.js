@@ -1,3 +1,4 @@
+import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
 import { clearChildren, el, roleLabel } from './dom.js';
 
@@ -6,6 +7,8 @@ const tabRegister = document.getElementById('tab-register');
 const formSignIn = document.getElementById('signin-form');
 const formRegister = document.getElementById('register-form');
 const authFeedback = document.getElementById('auth-feedback');
+const signInErrorEl = document.getElementById('signin-error');
+const signUpErrorEl = document.getElementById('signup-error');
 const demoContainer = document.getElementById('demo-accounts-list');
 
 const signInRoleStudent = document.getElementById('signin-role-student');
@@ -31,10 +34,29 @@ function showFeedback(message, isError = true) {
   authFeedback.textContent = message;
 }
 
+function showFormError(targetEl, message, isSuccess = false) {
+  if (!targetEl) {
+    showFeedback(message, !isSuccess);
+    return;
+  }
+  targetEl.hidden = false;
+  targetEl.className = `cell-meta ${isSuccess ? 'state-ok' : 'state-danger'}`;
+  targetEl.textContent = message;
+}
+
 function clearFeedback() {
-  if (!authFeedback) return;
-  authFeedback.hidden = true;
-  authFeedback.textContent = '';
+  if (authFeedback) {
+    authFeedback.hidden = true;
+    authFeedback.textContent = '';
+  }
+  if (signInErrorEl) {
+    signInErrorEl.hidden = true;
+    signInErrorEl.textContent = '';
+  }
+  if (signUpErrorEl) {
+    signUpErrorEl.hidden = true;
+    signUpErrorEl.textContent = '';
+  }
 }
 
 function redirectAfterAuth(user) {
@@ -98,32 +120,85 @@ signInRoleLecturer?.addEventListener('click', () => setSignInRole('lecturer'));
 signUpRoleStudent?.addEventListener('click', () => setSignUpRole('student'));
 signUpRoleLecturer?.addEventListener('click', () => setSignUpRole('lecturer'));
 
+async function exchangeSupabaseSession(session, extra = {}) {
+  const res = await apiRequest('/api/auth/supabase-session', {
+    method: 'POST',
+    skipAuthRedirect: true,
+    body: {
+      accessToken: session.access_token,
+      ...extra,
+    },
+  });
+  return res;
+}
+
 formSignIn?.addEventListener('submit', async (event) => {
   event.preventDefault();
   clearFeedback();
-  const email = document.getElementById('login-email')?.value || '';
+  const email = document.getElementById('login-email')?.value.trim() || '';
   const password = document.getElementById('login-password')?.value || '';
+  const submitBtn = formSignIn.querySelector('button[type="submit"]');
 
-  const res = await apiRequest('/api/auth/login', {
-    method: 'POST',
-    skipAuthRedirect: true,
-    body: { email, password, role: signInRole },
-  });
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
 
-  if (!res.ok || !res.data?.user) {
-    showFeedback(res.data?.error || 'Sign in failed.');
-    return;
+    if (!error && data?.session?.access_token) {
+      const sessionRes = await exchangeSupabaseSession(data.session, {
+        role: signInRole,
+      });
+      if (!sessionRes.ok) {
+        showFormError(
+          signInErrorEl,
+          sessionRes.data?.error || 'Could not establish application session.',
+        );
+        return;
+      }
+      window.location.href = '/';
+      return;
+    }
+
+    const supaMsg = error?.message || 'Sign in failed.';
+    if (supaMsg.toLowerCase().includes('email not confirmed')) {
+      showFormError(
+        signInErrorEl,
+        'Your email is not confirmed yet. Open the confirmation link sent to your inbox, or turn off "Confirm email" in Supabase Auth > Providers > Email.',
+      );
+      return;
+    }
+
+    // Fallback for server-configured Admin or seeded repository accounts
+    const localRes = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      body: { email, password, role: signInRole },
+    });
+
+    if (localRes.ok && localRes.data?.user) {
+      window.location.href = '/';
+      return;
+    }
+
+    showFormError(signInErrorEl, supaMsg);
+  } catch (err) {
+    showFormError(
+      signInErrorEl,
+      err instanceof Error ? err.message : 'Unable to reach authentication service.',
+    );
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
-
-  redirectAfterAuth(res.data.user);
 });
 
 formRegister?.addEventListener('submit', async (event) => {
   event.preventDefault();
   clearFeedback();
-  const fullName = document.getElementById('reg-name')?.value || '';
-  const email = document.getElementById('reg-email')?.value || '';
-  const identifier = regIdInput?.value || '';
+  const fullName = document.getElementById('reg-name')?.value.trim() || '';
+  const email = document.getElementById('reg-email')?.value.trim() || '';
+  const identifier = regIdInput?.value.trim() || '';
   const level = Number(document.getElementById('reg-level')?.value || 300);
   const password = document.getElementById('reg-password')?.value || '';
 
@@ -135,26 +210,59 @@ formRegister?.addEventListener('submit', async (event) => {
     }
   }
 
-  const res = await apiRequest('/api/auth/register', {
-    method: 'POST',
-    skipAuthRedirect: true,
-    body: {
-      role: signUpRole,
-      fullName,
+  if (regSubmitBtn) regSubmitBtn.disabled = true;
+  try {
+    const { data, error } = await supabase.auth.signUp({
       email,
-      identifier,
-      level: signUpRole === 'student' ? level : undefined,
-      assignedCourses: signUpRole === 'lecturer' ? assignedCourses : undefined,
       password,
-    },
-  });
+      options: {
+        data: {
+          full_name: fullName,
+          role: signUpRole,
+          identifier,
+          level: signUpRole === 'student' ? level : null,
+          assigned_courses: signUpRole === 'lecturer' ? assignedCourses : [],
+        },
+      },
+    });
 
-  if (!res.ok || !res.data?.user) {
-    showFeedback(res.data?.error || 'Could not create account.');
-    return;
+    if (error) {
+      showFormError(signUpErrorEl, error.message || 'Could not create account.');
+      return;
+    }
+
+    if (data?.session?.access_token) {
+      const sessionRes = await exchangeSupabaseSession(data.session, {
+        role: signUpRole,
+        fullName,
+        identifier,
+        level: signUpRole === 'student' ? level : null,
+        assignedCourses,
+      });
+      if (!sessionRes.ok) {
+        showFormError(
+          signUpErrorEl,
+          sessionRes.data?.error || 'Could not establish application session.',
+        );
+        return;
+      }
+      window.location.href = '/';
+      return;
+    }
+
+    showFormError(
+      signUpErrorEl,
+      'Account created! Please check your email inbox to confirm your address before signing in (or turn off "Confirm email" in Supabase Auth settings).',
+      true,
+    );
+  } catch (err) {
+    showFormError(
+      signUpErrorEl,
+      err instanceof Error ? err.message : 'Unable to reach authentication service.',
+    );
+  } finally {
+    if (regSubmitBtn) regSubmitBtn.disabled = false;
   }
-
-  redirectAfterAuth(res.data.user);
 });
 
 async function loadCourseCatalog() {

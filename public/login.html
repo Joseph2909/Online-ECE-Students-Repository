@@ -26,6 +26,13 @@
     <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/layout.css" />
     <link rel="stylesheet" href="/css/components.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@supabase/supabase-js": "/vendor/supabase-js.js"
+        }
+      }
+    </script>
   </head>
   <body>
     <main class="auth-page">
@@ -113,6 +120,8 @@
             <button type="submit" class="btn btn-primary btn-full">
               Sign In
             </button>
+
+            <p id="signin-error" class="cell-meta state-danger" role="alert" hidden></p>
           </form>
 
           <form id="register-form" class="form-stack" hidden style="margin-top: 20px">
@@ -212,6 +221,8 @@
             <button id="reg-submit-btn" type="submit" class="btn btn-primary btn-full">
               Create Student Account
             </button>
+
+            <p id="signup-error" class="cell-meta state-danger" role="alert" hidden></p>
           </form>
         </section>
 

@@ -24,6 +24,7 @@ import { authService, signSessionToken } from '../services/authService.ts';
 import { courseService } from '../services/courseService.ts';
 import { materialService } from '../services/materialService.ts';
 import { storageService } from '../services/storageService.ts';
+import { supabase } from '../../src/supabaseClient.js';
 import { buildSamplePdfBuffer } from '../data/pdfGenerator.ts';
 import {
   MAX_UPLOAD_BYTES,
@@ -211,6 +212,77 @@ export function createApiRouter(): Router {
         res
           .status(result.statusCode || 401)
           .json({ error: result.error ?? 'Invalid email or password.' });
+        return;
+      }
+
+      const token = signSessionToken(result.user);
+      setSessionCookie(res, token);
+      res.json({ user: result.user, capabilities: getRoleCapabilities(result.user) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/auth/supabase-session', requireSameOrigin, async (req, res, next) => {
+    try {
+      const accessToken =
+        typeof req.body?.accessToken === 'string' ? req.body.accessToken.trim() : '';
+      if (!accessToken) {
+        res.status(400).json({ error: 'Supabase access token is required.' });
+        return;
+      }
+
+      const { data, error } = await supabase.auth.getUser(accessToken);
+      if (error || !data?.user?.email) {
+        res.status(401).json({
+          error: error?.message || 'Could not verify Supabase session.',
+        });
+        return;
+      }
+
+      const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
+      const rawRole =
+        typeof meta.role === 'string'
+          ? meta.role
+          : typeof req.body?.role === 'string'
+            ? req.body.role
+            : 'student';
+      const role: 'student' | 'lecturer' =
+        rawRole === 'lecturer' ? 'lecturer' : 'student';
+
+      const fullName =
+        typeof meta.full_name === 'string'
+          ? meta.full_name
+          : typeof req.body?.fullName === 'string'
+            ? req.body.fullName
+            : undefined;
+      const identifier =
+        typeof meta.identifier === 'string'
+          ? meta.identifier
+          : typeof req.body?.identifier === 'string'
+            ? req.body.identifier
+            : undefined;
+      const rawLevel = Number(meta.level ?? req.body?.level);
+      const level = VALID_LEVELS.has(rawLevel) ? (rawLevel as Level) : 300;
+      const assignedCourses = Array.isArray(meta.assigned_courses)
+        ? meta.assigned_courses.map((c) => String(c))
+        : Array.isArray(req.body?.assignedCourses)
+          ? req.body.assignedCourses.map((c: unknown) => String(c))
+          : [];
+
+      const result = await authService.loginOrCreateSupabaseUser({
+        email: data.user.email,
+        fullName,
+        role,
+        identifier,
+        level,
+        assignedCourses,
+      });
+
+      if (result.error || !result.user) {
+        res
+          .status(result.statusCode || 400)
+          .json({ error: result.error || 'Could not establish session.' });
         return;
       }
 
