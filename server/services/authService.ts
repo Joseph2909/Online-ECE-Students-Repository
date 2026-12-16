@@ -349,6 +349,29 @@ class LocalAuthService implements AuthService {
     return this.toPublicUser(user);
   }
 
+  async deleteLecturerAccount(userId: string): Promise<PublicUser | null> {
+    const idx = localDb.users.findIndex(
+      (u) => u.id === userId && u.role === 'lecturer',
+    );
+    if (idx === -1) {
+      return null;
+    }
+
+    const [removed] = localDb.users.splice(idx, 1);
+
+    // Keep uploaded files intact and label them as belonging to a former lecturer
+    for (const mat of localDb.materials) {
+      if (mat.uploaderId === removed.id) {
+        mat.uploaderIsFormerLecturer = true;
+        if (!mat.uploaderName.toLowerCase().includes('former lecturer')) {
+          mat.uploaderName = `${mat.uploaderName} (former lecturer)`;
+        }
+      }
+    }
+
+    return this.toPublicUser(removed);
+  }
+
   async getUserById(userId: string): Promise<PublicUser | null> {
     if (userId === ADMIN_USER_ID) {
       const adminCreds = getEnvAdminCredentials();

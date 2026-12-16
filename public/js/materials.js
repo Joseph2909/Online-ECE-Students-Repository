@@ -84,12 +84,17 @@ function renderMaterialsTable(materials) {
         text: 'View',
         onClick: () => openPreviewModal(item),
       }),
-      el('a', {
-        href: `/api/materials/${encodeURIComponent(item.id)}/download`,
-        className: 'btn btn-sm',
-        text: 'Download',
-      }),
     ];
+
+    if (item.canDownload !== false) {
+      actionButtons.push(
+        el('a', {
+          href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+          className: 'btn btn-sm',
+          text: 'Download',
+        }),
+      );
+    }
 
     if (currentSession?.user?.role === 'student' && item.canSave) {
       const saveBtn = el('button', {
@@ -131,7 +136,7 @@ function renderMaterialsTable(materials) {
           text: 'Edit',
           onClick: () =>
             openEditMaterialModal(item, cachedCourses, currentSession.user, async () => {
-              showUploadFeedback(`Updated "${item.title}" (${item.courseCode}).`, false);
+              showMaterialsFeedback(`Updated "${item.title}" (${item.courseCode}).`);
               await loadMaterials();
             }),
         }),
@@ -154,6 +159,32 @@ function renderMaterialsTable(materials) {
                 body: { approvalStatus: 'approved' },
               });
               if (res.ok) {
+                showMaterialsFeedback(`Approved "${item.title}" (${item.courseCode}).`);
+                await loadMaterials();
+              }
+            },
+          }),
+        );
+      }
+
+      if (currentSession?.user?.role === 'admin') {
+        actionButtons.push(
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            text: item.isHidden ? 'Unhide' : 'Hide',
+            onClick: async () => {
+              const nextHidden = !item.isHidden;
+              const res = await apiRequest(`/api/materials/${encodeURIComponent(item.id)}`, {
+                method: 'PATCH',
+                body: { isHidden: nextHidden },
+              });
+              if (res.ok) {
+                showMaterialsFeedback(
+                  nextHidden
+                    ? `Hidden "${item.title}" from student view.`
+                    : `Restored "${item.title}" visibility for students.`,
+                );
                 await loadMaterials();
               }
             },
@@ -168,9 +199,26 @@ function renderMaterialsTable(materials) {
           text: 'Delete',
           onClick: () =>
             openDeleteConfirmModal(item, async () => {
+              showMaterialsFeedback(`Deleted "${item.title}" (${item.courseCode}).`);
               await loadMaterials();
             }),
         }),
+      );
+    } else if (currentSession?.user?.role === 'admin') {
+      actionButtons.push(
+        el('span', { className: 'cell-meta', text: 'View-only' }),
+      );
+    }
+
+    const statusChildren = [
+      el('span', {
+        className: approvalStateClass(item.approvalStatus),
+        text: approvalLabel(item.approvalStatus),
+      }),
+    ];
+    if (item.isHidden) {
+      statusChildren.push(
+        el('div', { className: 'cell-meta state-warn', text: 'Hidden' }),
       );
     }
 
@@ -197,12 +245,7 @@ function renderMaterialsTable(materials) {
           el('div', { text: item.uploaderName }),
           el('div', { className: 'cell-meta mono', text: item.uploadDate }),
         ]),
-        el('td', {}, [
-          el('span', {
-            className: approvalStateClass(item.approvalStatus),
-            text: approvalLabel(item.approvalStatus),
-          }),
-        ]),
+        el('td', {}, statusChildren),
         el('td', {}, [el('div', { className: 'action-row' }, actionButtons)]),
       ]),
     );

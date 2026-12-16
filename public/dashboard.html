@@ -327,18 +327,58 @@
           </section>
 
           <section
-            id="admin-lecturers-section"
+            id="admin-pending-lecturers-section"
             class="surface"
             hidden
-            aria-labelledby="lecturers-approval-title"
+            aria-labelledby="pending-lecturers-title"
           >
             <div class="surface-header">
               <div>
-                <h2 id="lecturers-approval-title" class="section-title">
-                  Lecturer Account Approvals
+                <h2 id="pending-lecturers-title" class="section-title">
+                  Pending Lecturer Requests
                 </h2>
-                <p class="section-caption">
-                  New lecturer registrations start as Pending until approved or declined by the department administrator.
+                <p id="admin-pending-caption" class="section-caption">
+                  New lecturer registrations remain blocked in Pending status until approved or declined.
+                </p>
+              </div>
+            </div>
+
+            <div
+              id="admin-feedback"
+              class="notice"
+              hidden
+              style="margin-bottom: 16px"
+            ></div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Lecturer &amp; Staff ID</th>
+                    <th>University Email</th>
+                    <th>Selected Courses</th>
+                    <th>Status</th>
+                    <th class="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-pending-lecturers-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section
+            id="admin-lecturers-section"
+            class="surface"
+            hidden
+            aria-labelledby="lecturers-accounts-title"
+          >
+            <div class="surface-header">
+              <div>
+                <h2 id="lecturers-accounts-title" class="section-title">
+                  All Lecturer Accounts
+                </h2>
+                <p id="admin-lecturers-caption" class="section-caption">
+                  Review lecturer status, assigned courses, and upload counts, inspect individual uploads, or remove accounts while preserving their files as former lecturer.
                 </p>
               </div>
             </div>
@@ -349,12 +389,115 @@
                   <tr>
                     <th>Lecturer &amp; Staff ID</th>
                     <th>University Email</th>
-                    <th>Assigned Courses</th>
                     <th>Status</th>
+                    <th>Courses</th>
+                    <th class="num-col">Uploads</th>
                     <th class="num-col">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="admin-lecturers-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section
+            id="recent-materials-section"
+            class="surface"
+            hidden
+            aria-labelledby="recent-title"
+          >
+            <div class="surface-header">
+              <div>
+                <h2 id="recent-title" class="section-title">
+                  Accessible Sample Materials Preview
+                </h2>
+                <p id="recent-caption" class="section-caption">
+                  Scoped to records your active role is permitted to view. Files stream from private storage outside the public folder.
+                </p>
+              </div>
+              <a href="/materials.html" class="btn btn-sm">Open Full Materials Directory</a>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Title &amp; Uploader</th>
+                    <th>Course</th>
+                    <th>Level</th>
+                    <th>Content Type</th>
+                    <th>Status</th>
+                    <th class="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-materials-body">
+                  <tr>
+                    <td colspan="6" class="empty-state">Loading records...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section
+            id="admin-audit-log-section"
+            class="surface"
+            hidden
+            aria-labelledby="audit-log-title"
+          >
+            <div class="surface-header">
+              <div>
+                <h2 id="audit-log-title" class="section-title">
+                  Repository Activity Log
+                </h2>
+                <p id="admin-audit-caption" class="section-caption">
+                  Server-recorded trail of lecturer and material approvals, visibility changes, deletions, and every access to marking schemes and results.
+                </p>
+              </div>
+            </div>
+
+            <div class="filter-bar-audit" style="margin-bottom: 16px">
+              <div class="field-group">
+                <label for="audit-filter-search" class="field-label">Search Activity</label>
+                <input
+                  id="audit-filter-search"
+                  type="search"
+                  class="input"
+                  placeholder="Search actor, email, course code, file, or details..."
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="audit-filter-category" class="field-label">Event Category</label>
+                <select id="audit-filter-category" class="select">
+                  <option value="">All Activity Events</option>
+                  <option value="approval">Approvals &amp; Visibility</option>
+                  <option value="deletion">Deletions</option>
+                  <option value="restricted_access">Marking Schemes &amp; Results Access</option>
+                </select>
+              </div>
+
+              <button id="audit-refresh-btn" type="button" class="btn">
+                Refresh Log
+              </button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Actor &amp; Role</th>
+                    <th>Event</th>
+                    <th>Target</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-audit-log-body">
+                  <tr>
+                    <td colspan="5" class="empty-state">Loading activity log...</td>
+                  </tr>
+                </tbody>
               </table>
             </div>
           </section>
@@ -387,45 +530,6 @@
                   </tr>
                 </thead>
                 <tbody id="permission-matrix-body"></tbody>
-              </table>
-            </div>
-          </section>
-
-          <section
-            id="recent-materials-section"
-            class="surface"
-            hidden
-            aria-labelledby="recent-title"
-          >
-            <div class="surface-header">
-              <div>
-                <h2 id="recent-title" class="section-title">
-                  Accessible Sample Materials Preview
-                </h2>
-                <p class="section-caption">
-                  Scoped to records your active role is permitted to view. Files stream from private storage outside the public folder.
-                </p>
-              </div>
-              <a href="/materials.html" class="btn btn-sm">View All</a>
-            </div>
-
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Title &amp; Uploader</th>
-                    <th>Course</th>
-                    <th>Level</th>
-                    <th>Content Type</th>
-                    <th>Status</th>
-                    <th class="num-col">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="recent-materials-body">
-                  <tr>
-                    <td colspan="6" class="empty-state">Loading sample records...</td>
-                  </tr>
-                </tbody>
               </table>
             </div>
           </section>

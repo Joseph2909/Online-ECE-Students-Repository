@@ -40,7 +40,15 @@ export function openPreviewModal(material) {
   if (!overlay || !titleEl || !frameEl || !downloadBtn || !modalBody) return;
 
   titleEl.textContent = `${material.courseCode} — ${material.title}`;
-  downloadBtn.href = `/api/materials/${encodeURIComponent(material.id)}/download`;
+  const allowDownload = material.canDownload !== false;
+
+  if (allowDownload) {
+    downloadBtn.hidden = false;
+    downloadBtn.href = `/api/materials/${encodeURIComponent(material.id)}/download`;
+  } else {
+    downloadBtn.hidden = true;
+    downloadBtn.href = '#';
+  }
 
   const existingFallback = modalBody.querySelector('.preview-nonpdf');
   if (existingFallback) {
@@ -54,30 +62,37 @@ export function openPreviewModal(material) {
   if (isPdf) {
     downloadBtn.textContent = 'Download PDF';
     frameEl.hidden = false;
-    frameEl.src = `/api/materials/${encodeURIComponent(material.id)}/view`;
+    frameEl.src = allowDownload
+      ? `/api/materials/${encodeURIComponent(material.id)}/view`
+      : `/api/materials/${encodeURIComponent(material.id)}/view#toolbar=0`;
   } else {
     const ext = String(material.fileName || '').split('.').pop()?.toUpperCase() || 'FILE';
     downloadBtn.textContent = `Download ${ext}`;
     frameEl.hidden = true;
     frameEl.src = 'about:blank';
-    modalBody.appendChild(
-      el('div', { className: 'preview-nonpdf' }, [
-        el('div', { className: 'cell-title', text: `${material.fileName}` }),
-        el('div', {
-          className: 'cell-meta',
-          text: `${contentTypeLabel(material.contentType)} · ${formatBytes(material.fileSizeBytes)} · ${material.courseCode}`,
-        }),
-        el('div', {
-          className: 'section-caption',
-          text: `Browser preview is available for PDF files. Download this ${ext} document to open it on your device.`,
-        }),
+    const children = [
+      el('div', { className: 'cell-title', text: `${material.fileName}` }),
+      el('div', {
+        className: 'cell-meta',
+        text: `${contentTypeLabel(material.contentType)} · ${formatBytes(material.fileSizeBytes)} · ${material.courseCode}`,
+      }),
+      el('div', {
+        className: 'section-caption',
+        text: allowDownload
+          ? `Browser preview is available for PDF files. Download this ${ext} document to open it on your device.`
+          : `View-only audit policy: downloading ${contentTypeLabel(material.contentType).toLowerCase()} (${ext}) is disabled for Administrator accounts.`,
+      }),
+    ];
+    if (allowDownload) {
+      children.push(
         el('a', {
           href: `/api/materials/${encodeURIComponent(material.id)}/download`,
           className: 'btn btn-primary btn-sm',
           text: `Download ${ext} File`,
         }),
-      ]),
-    );
+      );
+    }
+    modalBody.appendChild(el('div', { className: 'preview-nonpdf' }, children));
   }
 
   overlay.classList.add('is-open');
@@ -228,6 +243,8 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
       document.getElementById('upload-material-modal')?.remove();
       document.getElementById('edit-material-modal')?.remove();
       document.getElementById('delete-confirm-modal')?.remove();
+      document.getElementById('admin-lecturer-uploads-modal')?.remove();
+      document.getElementById('delete-lecturer-modal')?.remove();
     }
   });
 

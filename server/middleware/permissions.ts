@@ -18,6 +18,12 @@ export function canViewMaterial(
     return { allowed: false, reason: 'Account is not approved for repository access.' };
   }
   if (user.role === 'student') {
+    if (material.isHidden) {
+      return {
+        allowed: false,
+        reason: 'This material is not available to student accounts.',
+      };
+    }
     if (material.contentType === 'lecture_notes') {
       return { allowed: true, reason: 'Students may view and download lecture notes.' };
     }
@@ -44,6 +50,12 @@ export function canViewMaterial(
       return {
         allowed: true,
         reason: `Lecturer is assigned to ${material.courseCode}.`,
+      };
+    }
+    if (material.isHidden) {
+      return {
+        allowed: false,
+        reason: 'This material has been hidden by the department administrator.',
       };
     }
     if (material.contentType === 'lecture_notes') {
@@ -87,6 +99,31 @@ export function canViewMaterial(
   }
 
   return { allowed: false, reason: 'Unrecognized role.' };
+}
+
+export function canDownloadMaterial(
+  user: PublicUser,
+  material: MaterialRecord,
+): PermissionDecision {
+  const viewCheck = canViewMaterial(user, material);
+  if (!viewCheck.allowed) {
+    return viewCheck;
+  }
+  if (
+    user.role === 'admin' &&
+    (material.contentType === 'marking_schemes' ||
+      material.contentType === 'results')
+  ) {
+    return {
+      allowed: false,
+      reason:
+        'Admin access to marking schemes and results is strictly view-only. Downloading is not permitted.',
+    };
+  }
+  return {
+    allowed: true,
+    reason: viewCheck.reason,
+  };
 }
 
 export function canSaveMaterial(
@@ -247,6 +284,6 @@ export function getRoleCapabilities(user: PublicUser): RoleCapabilities {
     canMutateMarkingSchemesOrResults: false,
     canSaveMaterials: false,
     summary:
-      'Manage lecture notes and past questions across all ECE courses. View-only audit access to marking schemes and results.',
+      'Approve, reject, or delete lecturer accounts; manage, hide, or delete lecture notes and past questions; view-only audit of marking schemes and results.',
   };
 }

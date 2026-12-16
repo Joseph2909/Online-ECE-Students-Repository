@@ -19,6 +19,7 @@ const STUDENT_VIEW_KEY = 'iuo_ece_student_view_mode';
 
 let activeSession = null;
 let cachedCourses = [];
+let cachedLecturers = [];
 let studentSavedItems = [];
 let studentViewMode =
   localStorage.getItem(STUDENT_VIEW_KEY) === 'list' ? 'list' : 'grid';
@@ -37,6 +38,26 @@ function showStudentSavedFeedback(message, isError = false) {
   box.hidden = false;
   box.className = `notice ${isError ? 'notice-error' : 'notice-ok'}`;
   box.textContent = message;
+}
+
+function showAdminFeedback(message, isError = false) {
+  const box = document.getElementById('admin-feedback');
+  if (!box) return;
+  box.hidden = false;
+  box.className = `notice ${isError ? 'notice-error' : 'notice-ok'}`;
+  box.textContent = message;
+}
+
+function openMaterialPreview(item) {
+  openPreviewModal(item);
+  if (
+    activeSession?.user?.role === 'admin' &&
+    (item.contentType === 'marking_schemes' || item.contentType === 'results')
+  ) {
+    setTimeout(() => {
+      loadAdminAuditLogs();
+    }, 350);
+  }
 }
 
 function renderKpis(user, counts, courses) {
@@ -97,16 +118,20 @@ function renderKpis(user, counts, courses) {
       },
     ];
   } else {
+    const pendingLecturersCount = cachedLecturers.filter(
+      (lec) => lec.accountStatus === 'pending',
+    ).length;
+
     cells = [
       {
-        label: 'Accessible Materials',
-        value: counts.totalAccessible ?? 0,
-        note: 'Filtered server-side by role policy',
+        label: 'Pending Lecturer Requests',
+        value: pendingLecturersCount,
+        note: 'Awaiting admin decision',
       },
       {
-        label: 'ECE Courses Listed',
-        value: lecturerCourseCount,
-        note: '100L to 500L curriculum',
+        label: 'Total Lecturer Accounts',
+        value: cachedLecturers.length,
+        note: 'Active, pending, and declined',
       },
       {
         label: 'Lecture Notes & Past Questions',
@@ -114,9 +139,9 @@ function renderKpis(user, counts, courses) {
         note: `${counts.lectureNotes ?? 0} notes · ${counts.pastQuestions ?? 0} past questions`,
       },
       {
-        label: 'Audit Records (Schemes/Results)',
+        label: 'Marking Schemes & Results',
         value: (counts.markingSchemes ?? 0) + (counts.results ?? 0),
-        note: 'View-only audit scope',
+        note: 'View-only audit scope (no download)',
       },
     ];
   }
@@ -385,12 +410,13 @@ function renderPermissionMatrix(activeRole) {
   }
 }
 
-function renderRecentMaterials(materials) {
+function renderRecentMaterials(materials, user) {
   const tbody = document.getElementById('recent-materials-body');
   if (!tbody) return;
   clearChildren(tbody);
 
-  const previewSlice = materials.slice(0, 6);
+  const isAdmin = user?.role === 'admin';
+  const previewSlice = isAdmin ? materials.slice(0, 12) : materials.slice(0, 6);
   if (previewSlice.length === 0) {
     tbody.appendChild(
       el('tr', {}, [
@@ -405,6 +431,115 @@ function renderRecentMaterials(materials) {
   }
 
   for (const item of previewSlice) {
+    const actions = [
+      el('button', {
+        type: 'button',
+        className: 'btn btn-sm',
+        text: 'View',
+        onClick: () => openMaterialPreview(item),
+      }),
+    ];
+
+    if (item.canDownload !== false) {
+      actions.push(
+        el('a', {
+          href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+          className: 'btn btn-sm',
+          text: 'Download',
+        }),
+      );
+    }
+
+    if (isAdmin) {
+      if (item.canManage) {
+        if (item.approvalStatus !== 'approved') {
+          actions.push(
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-primary',
+              text: 'Approve',
+              onClick: async () => {
+                const res = await apiRequest(
+                  `/api/materials/${encodeURIComponent(item.id)}`,
+                  {
+                    method: 'PATCH',
+                    body: { approvalStatus: 'approved' },
+                  },
+                );
+                if (res.ok) {
+                  showAdminFeedback(`Approved "${item.title}" (${item.courseCode}).`);
+                  await refreshAllDashboardData();
+                } else {
+                  showAdminFeedback(
+                    res.data?.error || 'Could not approve material.',
+                    true,
+                  );
+                }
+              },
+            }),
+          );
+        }
+
+        actions.push(
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            text: item.isHidden ? 'Unhide' : 'Hide',
+            onClick: async () => {
+              const nextHidden = !item.isHidden;
+              const res = await apiRequest(
+                `/api/materials/${encodeURIComponent(item.id)}`,
+                {
+                  method: 'PATCH',
+                  body: { isHidden: nextHidden },
+                },
+              );
+              if (res.ok) {
+                showAdminFeedback(
+                  nextHidden
+                    ? `Hidden "${item.title}" from student view.`
+                    : `Restored "${item.title}" visibility for students.`,
+                );
+                await refreshAllDashboardData();
+              } else {
+                showAdminFeedback(
+                  res.data?.error || 'Could not update material visibility.',
+                  true,
+                );
+              }
+            },
+          }),
+        );
+
+        actions.push(
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-danger',
+            text: 'Delete',
+            onClick: () =>
+              openDeleteConfirmModal(item, async () => {
+                showAdminFeedback(`Deleted "${item.title}" (${item.courseCode}).`);
+                await refreshAllDashboardData();
+              }),
+          }),
+        );
+      } else {
+        actions.push(el('span', { className: 'cell-meta', text: 'View-only' }));
+      }
+    }
+
+    const statusChildren = [
+      el('span', {
+        className: approvalStateClass(item.approvalStatus),
+        text: approvalLabel(item.approvalStatus),
+      }),
+    ];
+    if (item.isHidden) {
+      statusChildren.push(
+        el('div', { className: 'cell-meta state-warn', text: 'Hidden' }),
+      );
+    }
+
     tbody.appendChild(
       el('tr', {}, [
         el('td', {}, [
@@ -417,25 +552,8 @@ function renderRecentMaterials(materials) {
         el('td', { className: 'mono', text: item.courseCode }),
         el('td', { className: 'mono', text: `${item.level}L` }),
         el('td', { text: contentTypeLabel(item.contentType) }),
-        el('td', {
-          className: approvalStateClass(item.approvalStatus),
-          text: approvalLabel(item.approvalStatus),
-        }),
-        el('td', {}, [
-          el('div', { className: 'action-row' }, [
-            el('button', {
-              type: 'button',
-              className: 'btn btn-sm',
-              text: 'View',
-              onClick: () => openPreviewModal(item),
-            }),
-            el('a', {
-              href: `/api/materials/${encodeURIComponent(item.id)}/download`,
-              className: 'btn btn-sm',
-              text: 'Download',
-            }),
-          ]),
-        ]),
+        el('td', {}, statusChildren),
+        el('td', {}, [el('div', { className: 'action-row' }, actions)]),
       ]),
     );
   }
@@ -706,25 +824,33 @@ async function refreshAllDashboardData() {
   ];
   if (user.role === 'student') {
     requests.push(apiRequest('/api/saved'));
+  } else if (user.role === 'admin') {
+    requests.push(apiRequest('/api/admin/lecturers'));
   }
 
-  const [materialsRes, coursesRes, savedRes] = await Promise.all(requests);
+  const [materialsRes, coursesRes, extraRes] = await Promise.all(requests);
   cachedCourses = coursesRes.data?.courses || [];
 
   if (user.role === 'student') {
-    studentSavedItems = savedRes?.ok ? savedRes.data?.saved || [] : [];
+    studentSavedItems = extraRes?.ok ? extraRes.data?.saved || [] : [];
     renderStudentSavedSection();
+  } else if (user.role === 'admin') {
+    cachedLecturers = extraRes?.ok ? extraRes.data?.lecturers || [] : [];
+    renderAdminPendingLecturers(cachedLecturers);
+    renderAdminAllLecturers(cachedLecturers);
   }
 
   if (materialsRes.ok && materialsRes.data) {
     renderKpis(user, materialsRes.data.counts, cachedCourses);
     if (user.role !== 'student') {
-      renderRecentMaterials(materialsRes.data.materials || []);
+      renderRecentMaterials(materialsRes.data.materials || [], user);
     }
   }
 
   if (user.role === 'lecturer') {
     await Promise.all([loadLecturerUploads(), loadLecturerPendingPastQuestions()]);
+  } else if (user.role === 'admin') {
+    await loadAdminAuditLogs();
   }
 }
 
@@ -747,7 +873,7 @@ async function initDashboard() {
         ? 'Student Dashboard'
         : user.role === 'lecturer'
           ? 'Lecturer Dashboard'
-          : `${roleLabel(user.role)} Workspace`;
+          : 'Administrator Dashboard';
   }
   if (subtitleEl) {
     subtitleEl.textContent =
@@ -755,7 +881,7 @@ async function initDashboard() {
         ? 'Access your saved lecture notes and approved past questions in grid or list view, or browse repository courses.'
         : user.role === 'lecturer'
           ? 'Upload and manage materials for your taught ECE courses, review pending past questions, and inspect repository permissions.'
-          : 'Sample academic records and live server-enforced permission matrix across 100L–500L ECE courses.';
+          : 'Approve lecturer registrations, inspect lecturer uploads, manage lecture notes and past questions, audit marking schemes and results view-only, and monitor repository activity.';
   }
   if (scopeNoticeEl) {
     scopeNoticeEl.textContent =
@@ -770,9 +896,12 @@ async function initDashboard() {
       uploadBtn.hidden = false;
       uploadBtn.addEventListener('click', () => {
         openUploadMaterialModal(cachedCourses, user, async (uploaded) => {
-          showLecturerFeedback(
-            `Uploaded "${uploaded.title}" to ${uploaded.courseCode} (${approvalLabel(uploaded.approvalStatus)}).`,
-          );
+          const msg = `Uploaded "${uploaded.title}" to ${uploaded.courseCode} (${approvalLabel(uploaded.approvalStatus)}).`;
+          if (user.role === 'admin') {
+            showAdminFeedback(msg);
+          } else {
+            showLecturerFeedback(msg);
+          }
           await refreshAllDashboardData();
         });
       });
@@ -826,6 +955,17 @@ async function initDashboard() {
     studentSavedSection?.remove();
     if (matrixSection) matrixSection.hidden = false;
     if (recentSection) recentSection.hidden = false;
+    if (user.role === 'admin') {
+      const recentTitleEl = document.getElementById('recent-title');
+      const recentCaptionEl = document.getElementById('recent-caption');
+      if (recentTitleEl) {
+        recentTitleEl.textContent = 'Repository Materials Moderation & Audit';
+      }
+      if (recentCaptionEl) {
+        recentCaptionEl.textContent =
+          'Approve, hide, or delete lecture notes and past questions. Marking schemes and results are strictly view-only for administrators.';
+      }
+    }
     renderPermissionMatrix(user.role);
   }
 
@@ -865,88 +1005,91 @@ async function initDashboard() {
     lecPendingSection?.remove();
   }
 
-  await refreshAllDashboardData();
+  const adminPendingSection = document.getElementById('admin-pending-lecturers-section');
+  const adminLecturersSection = document.getElementById('admin-lecturers-section');
+  const adminAuditSection = document.getElementById('admin-audit-log-section');
 
-  const lecturersSection = document.getElementById('admin-lecturers-section');
-  if (lecturersSection) {
-    if (user.role === 'admin') {
-      lecturersSection.hidden = false;
-      await loadAdminLecturerApprovals();
-    } else {
-      lecturersSection.remove();
-    }
+  if (user.role === 'admin') {
+    if (adminPendingSection) adminPendingSection.hidden = false;
+    if (adminLecturersSection) adminLecturersSection.hidden = false;
+    if (adminAuditSection) adminAuditSection.hidden = false;
+
+    const auditCategoryEl = document.getElementById('audit-filter-category');
+    const auditSearchEl = document.getElementById('audit-filter-search');
+    const auditRefreshBtn = document.getElementById('audit-refresh-btn');
+
+    auditCategoryEl?.addEventListener('change', loadAdminAuditLogs);
+    auditSearchEl?.addEventListener('input', loadAdminAuditLogs);
+    auditRefreshBtn?.addEventListener('click', loadAdminAuditLogs);
+  } else {
+    adminPendingSection?.remove();
+    adminLecturersSection?.remove();
+    adminAuditSection?.remove();
+  }
+
+  await refreshAllDashboardData();
+}
+
+async function handleLecturerDecision(lec, accountStatus) {
+  const body =
+    accountStatus === 'approved'
+      ? { accountStatus: 'approved' }
+      : {
+          accountStatus: 'rejected',
+          rejectionReason:
+            'Your lecturer account application was declined by the department administrator.',
+        };
+
+  const patchRes = await apiRequest(
+    `/api/admin/lecturers/${encodeURIComponent(lec.id)}`,
+    {
+      method: 'PATCH',
+      body,
+    },
+  );
+  if (patchRes.ok) {
+    showAdminFeedback(
+      accountStatus === 'approved'
+        ? `Approved lecturer account for ${lec.fullName} (${lec.email}).`
+        : `Declined lecturer account for ${lec.fullName} (${lec.email}).`,
+    );
+    await refreshAllDashboardData();
+  } else {
+    showAdminFeedback(
+      patchRes.data?.error || 'Could not update lecturer account status.',
+      true,
+    );
   }
 }
 
-async function loadAdminLecturerApprovals() {
-  const tbody = document.getElementById('admin-lecturers-body');
+function renderAdminPendingLecturers(lecturers) {
+  const tbody = document.getElementById('admin-pending-lecturers-body');
+  const caption = document.getElementById('admin-pending-caption');
   if (!tbody) return;
   clearChildren(tbody);
 
-  const res = await apiRequest('/api/admin/lecturers');
-  const lecturers = res.data?.lecturers || [];
-  if (lecturers.length === 0) {
+  const pending = lecturers.filter((lec) => lec.accountStatus === 'pending');
+  if (caption) {
+    caption.textContent =
+      pending.length === 0
+        ? 'No pending lecturer account requests at the moment.'
+        : `${pending.length} lecturer registration${pending.length === 1 ? '' : 's'} awaiting approval.`;
+  }
+
+  if (pending.length === 0) {
     tbody.appendChild(
       el('tr', {}, [
         el('td', {
           colSpan: '5',
           className: 'empty-state',
-          text: 'No lecturer accounts found.',
+          text: 'No pending lecturer requests.',
         }),
       ]),
     );
     return;
   }
 
-  for (const lec of lecturers) {
-    const actions = [];
-    if (lec.accountStatus !== 'approved') {
-      actions.push(
-        el('button', {
-          type: 'button',
-          className: 'btn btn-sm btn-primary',
-          text: 'Approve',
-          onClick: async () => {
-            const patchRes = await apiRequest(
-              `/api/admin/lecturers/${encodeURIComponent(lec.id)}`,
-              {
-                method: 'PATCH',
-                body: { accountStatus: 'approved' },
-              },
-            );
-            if (patchRes.ok) {
-              await loadAdminLecturerApprovals();
-            }
-          },
-        }),
-      );
-    }
-    if (lec.accountStatus !== 'rejected') {
-      actions.push(
-        el('button', {
-          type: 'button',
-          className: 'btn btn-sm btn-danger',
-          text: 'Reject',
-          onClick: async () => {
-            const patchRes = await apiRequest(
-              `/api/admin/lecturers/${encodeURIComponent(lec.id)}`,
-              {
-                method: 'PATCH',
-                body: {
-                  accountStatus: 'rejected',
-                  rejectionReason:
-                    'Your lecturer account application was declined by the department administrator.',
-                },
-              },
-            );
-            if (patchRes.ok) {
-              await loadAdminLecturerApprovals();
-            }
-          },
-        }),
-      );
-    }
-
+  for (const lec of pending) {
     tbody.appendChild(
       el('tr', {}, [
         el('td', {}, [
@@ -956,15 +1099,497 @@ async function loadAdminLecturerApprovals() {
         el('td', { className: 'mono', text: lec.email }),
         el('td', {
           className: 'mono',
-          text: lec.assignedCourses?.length
-            ? lec.assignedCourses.join(', ')
-            : 'None',
+          text: lec.assignedCourses?.length ? lec.assignedCourses.join(', ') : 'None selected',
         }),
         el('td', {
           className: approvalStateClass(lec.accountStatus),
           text: approvalLabel(lec.accountStatus),
         }),
+        el('td', {}, [
+          el('div', { className: 'action-row' }, [
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-primary',
+              text: 'Approve',
+              onClick: () => handleLecturerDecision(lec, 'approved'),
+            }),
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-danger',
+              text: 'Reject',
+              onClick: () => handleLecturerDecision(lec, 'rejected'),
+            }),
+          ]),
+        ]),
+      ]),
+    );
+  }
+}
+
+function renderAdminAllLecturers(lecturers) {
+  const tbody = document.getElementById('admin-lecturers-body');
+  if (!tbody) return;
+  clearChildren(tbody);
+
+  if (lecturers.length === 0) {
+    tbody.appendChild(
+      el('tr', {}, [
+        el('td', {
+          colSpan: '6',
+          className: 'empty-state',
+          text: 'No lecturer accounts found.',
+        }),
+      ]),
+    );
+    return;
+  }
+
+  for (const lec of lecturers) {
+    const actions = [
+      el('button', {
+        type: 'button',
+        className: 'btn btn-sm',
+        text: 'View Uploads',
+        onClick: () => openLecturerUploadsModal(lec),
+      }),
+    ];
+
+    if (lec.accountStatus !== 'approved') {
+      actions.push(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-sm btn-primary',
+          text: 'Approve',
+          onClick: () => handleLecturerDecision(lec, 'approved'),
+        }),
+      );
+    }
+    if (lec.accountStatus !== 'rejected') {
+      actions.push(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-sm',
+          text: 'Reject',
+          onClick: () => handleLecturerDecision(lec, 'rejected'),
+        }),
+      );
+    }
+
+    actions.push(
+      el('button', {
+        type: 'button',
+        className: 'btn btn-sm btn-danger',
+        text: 'Delete',
+        onClick: () => openDeleteLecturerModal(lec),
+      }),
+    );
+
+    tbody.appendChild(
+      el('tr', {}, [
+        el('td', {}, [
+          el('div', { className: 'cell-title', text: lec.fullName }),
+          el('div', { className: 'cell-meta mono', text: lec.identifier }),
+        ]),
+        el('td', { className: 'mono', text: lec.email }),
+        el('td', {
+          className: approvalStateClass(lec.accountStatus),
+          text: approvalLabel(lec.accountStatus),
+        }),
+        el('td', {
+          className: 'mono',
+          text: lec.assignedCourses?.length ? lec.assignedCourses.join(', ') : 'None',
+        }),
+        el('td', {
+          className: 'num-col mono',
+          text: String(lec.uploadCount ?? 0),
+        }),
         el('td', {}, [el('div', { className: 'action-row' }, actions)]),
+      ]),
+    );
+  }
+}
+
+async function openLecturerUploadsModal(lecturer) {
+  document.getElementById('admin-lecturer-uploads-modal')?.remove();
+
+  const overlay = el('div', {
+    id: 'admin-lecturer-uploads-modal',
+    className: 'modal-overlay is-open',
+    role: 'dialog',
+    'aria-modal': 'true',
+  });
+
+  const subtitle = el('p', {
+    className: 'section-caption',
+    text: `${lecturer.email} · ${lecturer.assignedCourses?.length ? lecturer.assignedCourses.join(', ') : 'No courses selected'}`,
+  });
+  const feedbackBox = el('div', {
+    className: 'notice',
+    hidden: true,
+    style: 'margin-bottom: 12px;',
+  });
+  const tbody = el('tbody', {}, [
+    el('tr', {}, [
+      el('td', { colSpan: '6', className: 'empty-state', text: 'Loading lecturer uploads...' }),
+    ]),
+  ]);
+
+  const closeModal = () => overlay.remove();
+
+  const renderUploads = (uploads) => {
+    clearChildren(tbody);
+    if (uploads.length === 0) {
+      tbody.appendChild(
+        el('tr', {}, [
+          el('td', {
+            colSpan: '6',
+            className: 'empty-state',
+            text: 'This lecturer has not uploaded any files yet.',
+          }),
+        ]),
+      );
+      return;
+    }
+
+    for (const item of uploads) {
+      const actions = [
+        el('button', {
+          type: 'button',
+          className: 'btn btn-sm',
+          text: 'View',
+          onClick: () => openMaterialPreview(item),
+        }),
+      ];
+
+      if (item.canDownload !== false) {
+        actions.push(
+          el('a', {
+            href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+            className: 'btn btn-sm',
+            text: 'Download',
+          }),
+        );
+      }
+
+      if (item.canManage) {
+        actions.push(
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            text: item.isHidden ? 'Unhide' : 'Hide',
+            onClick: async () => {
+              const nextHidden = !item.isHidden;
+              const patchRes = await apiRequest(
+                `/api/materials/${encodeURIComponent(item.id)}`,
+                {
+                  method: 'PATCH',
+                  body: { isHidden: nextHidden },
+                },
+              );
+              if (patchRes.ok) {
+                feedbackBox.hidden = false;
+                feedbackBox.className = 'notice notice-ok';
+                feedbackBox.textContent = nextHidden
+                  ? `Hidden "${item.title}" from student access.`
+                  : `Restored "${item.title}" visibility.`;
+                await Promise.all([loadModalUploads(), refreshAllDashboardData()]);
+              }
+            },
+          }),
+        );
+        actions.push(
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-danger',
+            text: 'Delete',
+            onClick: () =>
+              openDeleteConfirmModal(item, async () => {
+                feedbackBox.hidden = false;
+                feedbackBox.className = 'notice notice-ok';
+                feedbackBox.textContent = `Deleted "${item.title}".`;
+                await Promise.all([loadModalUploads(), refreshAllDashboardData()]);
+              }),
+          }),
+        );
+      } else {
+        actions.push(el('span', { className: 'cell-meta', text: 'View-only' }));
+      }
+
+      const statusChildren = [
+        el('span', {
+          className: approvalStateClass(item.approvalStatus),
+          text: approvalLabel(item.approvalStatus),
+        }),
+      ];
+      if (item.isHidden) {
+        statusChildren.push(
+          el('div', { className: 'cell-meta state-warn', text: 'Hidden' }),
+        );
+      }
+
+      tbody.appendChild(
+        el('tr', {}, [
+          el('td', {}, [
+            el('div', { className: 'cell-title', text: item.title }),
+            el('div', {
+              className: 'cell-meta',
+              text: `${item.fileName} · ${formatBytes(item.fileSizeBytes)}`,
+            }),
+          ]),
+          el('td', { className: 'mono', text: item.courseCode }),
+          el('td', { className: 'mono', text: `${item.level}L` }),
+          el('td', { text: contentTypeLabel(item.contentType) }),
+          el('td', {}, statusChildren),
+          el('td', {}, [el('div', { className: 'action-row' }, actions)]),
+        ]),
+      );
+    }
+  };
+
+  const loadModalUploads = async () => {
+    const res = await apiRequest(
+      `/api/materials?uploaderId=${encodeURIComponent(lecturer.id)}`,
+    );
+    if (res.ok && res.data) {
+      renderUploads(res.data.materials || []);
+    } else {
+      clearChildren(tbody);
+      tbody.appendChild(
+        el('tr', {}, [
+          el('td', {
+            colSpan: '6',
+            className: 'empty-state',
+            text: res.data?.error || 'Could not load uploads.',
+          }),
+        ]),
+      );
+    }
+  };
+
+  const dialog = el('div', { className: 'modal-dialog' }, [
+    el('div', { className: 'modal-header' }, [
+      el('div', {}, [
+        el('h3', { className: 'section-title', text: `Uploads by ${lecturer.fullName}` }),
+        subtitle,
+      ]),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-sm',
+        text: 'Close',
+        onClick: closeModal,
+      }),
+    ]),
+    el('div', { className: 'modal-body-padded', style: 'flex: 1;' }, [
+      feedbackBox,
+      el('div', { className: 'table-wrap' }, [
+        el('table', { className: 'data-table' }, [
+          el('thead', {}, [
+            el('tr', {}, [
+              el('th', { text: 'Title & File' }),
+              el('th', { text: 'Course' }),
+              el('th', { text: 'Level' }),
+              el('th', { text: 'Content Type' }),
+              el('th', { text: 'Status' }),
+              el('th', { className: 'num-col', text: 'Actions' }),
+            ]),
+          ]),
+          tbody,
+        ]),
+      ]),
+    ]),
+  ]);
+
+  overlay.appendChild(dialog);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal();
+  });
+  document.body.appendChild(overlay);
+
+  await loadModalUploads();
+}
+
+function openDeleteLecturerModal(lecturer) {
+  document.getElementById('delete-lecturer-modal')?.remove();
+
+  const overlay = el('div', {
+    id: 'delete-lecturer-modal',
+    className: 'modal-overlay is-open',
+    role: 'dialog',
+    'aria-modal': 'true',
+  });
+
+  const errorBox = el('div', { className: 'notice notice-error', hidden: true });
+  const closeModal = () => overlay.remove();
+  const confirmBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-sm btn-danger',
+    text: 'Delete Lecturer Account',
+  });
+
+  confirmBtn.addEventListener('click', async () => {
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Deleting...';
+    const res = await apiRequest(
+      `/api/admin/lecturers/${encodeURIComponent(lecturer.id)}`,
+      { method: 'DELETE' },
+    );
+    if (!res.ok) {
+      errorBox.hidden = false;
+      errorBox.textContent = res.data?.error || 'Could not delete lecturer account.';
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = 'Delete Lecturer Account';
+      return;
+    }
+
+    closeModal();
+    showAdminFeedback(
+      `Deleted lecturer account "${lecturer.fullName}". Access has been blocked immediately and ${res.data?.relabelledFiles ?? lecturer.uploadCount ?? 0} uploaded file(s) are preserved as "former lecturer".`,
+    );
+    await refreshAllDashboardData();
+  });
+
+  const uploadCount = lecturer.uploadCount ?? 0;
+
+  const dialog = el('div', { className: 'modal-dialog modal-dialog-confirm' }, [
+    el('div', { className: 'modal-header' }, [
+      el('h3', { className: 'section-title', text: 'Delete Lecturer Account' }),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-sm',
+        text: 'Cancel',
+        onClick: closeModal,
+      }),
+    ]),
+    el('div', { className: 'modal-body-padded form-stack' }, [
+      errorBox,
+      el('p', {
+        text: `Remove "${lecturer.fullName}" (${lecturer.email}) from the repository?`,
+      }),
+      el('p', {
+        className: 'section-caption',
+        text: `This blocks account login and invalidates active sessions immediately. All ${uploadCount} uploaded file${uploadCount === 1 ? '' : 's'} remain in the repository labelled "former lecturer".`,
+      }),
+    ]),
+    el('div', { className: 'modal-footer' }, [
+      el('button', {
+        type: 'button',
+        className: 'btn btn-sm',
+        text: 'Keep Account',
+        onClick: closeModal,
+      }),
+      confirmBtn,
+    ]),
+  ]);
+
+  overlay.appendChild(dialog);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal();
+  });
+  document.body.appendChild(overlay);
+}
+
+function auditActionMeta(action) {
+  const map = {
+    lecturer_approved: { label: 'Lecturer Approved', cls: 'state-ok' },
+    lecturer_rejected: { label: 'Lecturer Rejected', cls: 'state-warn' },
+    lecturer_deleted: { label: 'Lecturer Deleted', cls: 'state-danger' },
+    material_approved: { label: 'Material Approved', cls: 'state-ok' },
+    material_rejected: { label: 'Material Rejected', cls: 'state-warn' },
+    material_hidden: { label: 'Material Hidden', cls: 'state-warn' },
+    material_unhidden: { label: 'Material Restored', cls: 'state-ok' },
+    material_deleted: { label: 'Material Deleted', cls: 'state-danger' },
+    marking_scheme_viewed: { label: 'Marking Scheme Viewed', cls: 'state-warn' },
+    marking_scheme_downloaded: { label: 'Marking Scheme Downloaded', cls: 'state-warn' },
+    marking_scheme_metadata_read: { label: 'Marking Scheme Metadata Read', cls: '' },
+    marking_scheme_uploaded: { label: 'Marking Scheme Uploaded', cls: 'state-ok' },
+    marking_scheme_updated: { label: 'Marking Scheme Updated', cls: '' },
+    marking_scheme_deleted: { label: 'Marking Scheme Deleted', cls: 'state-danger' },
+    results_viewed: { label: 'Results Viewed', cls: 'state-warn' },
+    results_downloaded: { label: 'Results Downloaded', cls: 'state-warn' },
+    results_metadata_read: { label: 'Results Metadata Read', cls: '' },
+    results_uploaded: { label: 'Results Uploaded', cls: 'state-ok' },
+    results_updated: { label: 'Results Updated', cls: '' },
+    results_deleted: { label: 'Results Deleted', cls: 'state-danger' },
+    restricted_access_denied: { label: 'Restricted Access Blocked', cls: 'state-danger' },
+  };
+  return map[action] || { label: action, cls: '' };
+}
+
+function formatAuditTimestamp(isoString) {
+  if (!isoString) return '—';
+  return String(isoString).slice(0, 19).replace('T', ' ');
+}
+
+async function loadAdminAuditLogs() {
+  if (!activeSession || activeSession.user.role !== 'admin') return;
+
+  const tbody = document.getElementById('admin-audit-log-body');
+  if (!tbody) return;
+
+  const params = new URLSearchParams();
+  const category = document.getElementById('audit-filter-category')?.value;
+  const search = document.getElementById('audit-filter-search')?.value.trim();
+  if (category) params.set('category', category);
+  if (search) params.set('search', search);
+
+  const qs = params.toString();
+  const res = await apiRequest(qs ? `/api/admin/audit-logs?${qs}` : '/api/admin/audit-logs');
+  clearChildren(tbody);
+
+  if (!res.ok || !res.data) {
+    tbody.appendChild(
+      el('tr', {}, [
+        el('td', {
+          colSpan: '5',
+          className: 'empty-state',
+          text: res.data?.error || 'Could not load activity log.',
+        }),
+      ]),
+    );
+    return;
+  }
+
+  const events = res.data.events || [];
+  if (events.length === 0) {
+    tbody.appendChild(
+      el('tr', {}, [
+        el('td', {
+          colSpan: '5',
+          className: 'empty-state',
+          text: 'No activity events match the current filter.',
+        }),
+      ]),
+    );
+    return;
+  }
+
+  for (const evt of events) {
+    const meta = auditActionMeta(evt.action);
+    tbody.appendChild(
+      el('tr', {}, [
+        el('td', {
+          className: 'mono',
+          text: formatAuditTimestamp(evt.timestamp),
+        }),
+        el('td', {}, [
+          el('div', { className: 'cell-title', text: evt.actorName }),
+          el('div', {
+            className: 'cell-meta',
+            text: roleLabel(evt.actorRole),
+          }),
+        ]),
+        el('td', { className: meta.cls, text: meta.label }),
+        el('td', {}, [
+          el('div', { className: 'cell-title', text: evt.targetLabel }),
+          el('div', {
+            className: 'cell-meta',
+            text:
+              evt.targetType === 'lecturer'
+                ? 'Lecturer Account'
+                : 'Repository Material',
+          }),
+        ]),
+        el('td', { text: evt.details }),
       ]),
     );
   }

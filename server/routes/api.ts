@@ -12,12 +12,14 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
 import {
+  canDownloadMaterial,
   canManageMaterial,
   canSaveMaterial,
   canUploadToCourse,
   canViewMaterial,
   getRoleCapabilities,
 } from '../middleware/permissions.ts';
+import { auditService } from '../services/auditService.ts';
 import { authService, signSessionToken } from '../services/authService.ts';
 import { courseService } from '../services/courseService.ts';
 import { materialService } from '../services/materialService.ts';
@@ -29,9 +31,11 @@ import {
 } from '../utils/fileValidator.ts';
 import type {
   ApprovalStatus,
+  AuditCategory,
   ContentType,
   Level,
   MaterialRecord,
+  PublicUser,
   Semester,
 } from '../types.ts';
 
@@ -79,6 +83,63 @@ function sendUnauthorizedOrForbidden(
   message: string,
 ): void {
   res.status(status).json({ error: message });
+}
+
+function isRestrictedAssessment(contentType: ContentType): boolean {
+  return contentType === 'marking_schemes' || contentType === 'results';
+}
+
+async function logRestrictedMaterialEvent(
+  user: PublicUser,
+  material: MaterialRecord,
+  accessMode: 'metadata' | 'view' | 'download' | 'upload' | 'update' | 'delete',
+  allowed: boolean,
+  note?: string,
+): Promise<void> {
+  if (!isRestrictedAssessment(material.contentType)) {
+    return;
+  }
+  const prefix =
+    material.contentType === 'marking_schemes' ? 'marking_scheme' : 'results';
+  let action:
+    | 'marking_scheme_viewed'
+    | 'marking_scheme_downloaded'
+    | 'marking_scheme_uploaded'
+    | 'marking_scheme_updated'
+    | 'results_viewed'
+    | 'results_downloaded'
+    | 'results_uploaded'
+    | 'results_updated'
+    | 'restricted_access_denied';
+
+  if (!allowed) {
+    action = 'restricted_access_denied';
+  } else if (accessMode === 'download') {
+    action = `${prefix}_downloaded`;
+  } else if (accessMode === 'upload') {
+    action = `${prefix}_uploaded`;
+  } else if (accessMode === 'update') {
+    action = `${prefix}_updated`;
+  } else {
+    action = `${prefix}_viewed`;
+  }
+
+  const label = `${material.courseCode} — ${material.title}`;
+  const details = allowed
+    ? `${user.role} (${user.fullName}) ${accessMode === 'metadata' ? 'accessed details for' : accessMode === 'view' ? 'viewed' : accessMode === 'download' ? 'downloaded' : accessMode === 'upload' ? 'uploaded' : 'updated'} ${material.contentType.replace('_', ' ')}.`
+    : `Blocked ${user.role} (${user.fullName}) from ${accessMode} on ${material.contentType.replace('_', ' ')}: ${note || 'Permission denied.'}`;
+
+  await auditService.recordEvent({
+    actorId: user.id,
+    actorName: user.fullName,
+    actorRole: user.role,
+    action,
+    category: 'restricted_access',
+    targetType: 'material',
+    targetId: material.id,
+    targetLabel: label,
+    details,
+  });
 }
 
 export function createApiRouter(): Router {
@@ -252,13 +313,22 @@ export function createApiRouter(): Router {
     requireAdmin,
     async (_req, res, next) => {
       try {
-        const lecturers = await authService.listLecturerAccounts();
+        const [lecturers, allMaterials] = await Promise.all([
+          authService.listLecturerAccounts(),
+          materialService.listAllMaterials(),
+        ]);
         const order = { pending: 0, rejected: 1, approved: 2 };
         lecturers.sort(
           (a, b) =>
             (order[a.accountStatus] ?? 3) - (order[b.accountStatus] ?? 3),
         );
-        res.json({ lecturers });
+
+        const enriched = lecturers.map((lec) => ({
+          ...lec,
+          uploadCount: allMaterials.filter((m) => m.uploaderId === lec.id).length,
+        }));
+
+        res.json({ lecturers: enriched });
       } catch (err) {
         next(err);
       }
@@ -271,8 +341,9 @@ export function createApiRouter(): Router {
     requireApprovedAccount,
     requireAdmin,
     requireSameOrigin,
-    async (req, res, next) => {
+    async (req: AuthenticatedRequest, res, next) => {
       try {
+        const adminUser = req.user!;
         const userId = String(req.params.userId || '');
         const accountStatus = req.body?.accountStatus;
         if (accountStatus !== 'approved' && accountStatus !== 'rejected') {
@@ -298,7 +369,88 @@ export function createApiRouter(): Router {
           res.status(404).json({ error: 'Lecturer account not found.' });
           return;
         }
+
+        await auditService.recordEvent({
+          actorId: adminUser.id,
+          actorName: adminUser.fullName,
+          actorRole: adminUser.role,
+          action:
+            accountStatus === 'approved'
+              ? 'lecturer_approved'
+              : 'lecturer_rejected',
+          category: 'approval',
+          targetType: 'lecturer',
+          targetId: updated.id,
+          targetLabel: `${updated.fullName} (${updated.email})`,
+          details:
+            accountStatus === 'approved'
+              ? `Approved lecturer account (${updated.identifier}).`
+              : `Rejected lecturer account: ${updated.rejectionReason || 'Declined by administrator.'}`,
+        });
+
         res.json({ lecturer: updated });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/admin/lecturers/:userId',
+    requireAuth,
+    requireApprovedAccount,
+    requireAdmin,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const adminUser = req.user!;
+        const userId = String(req.params.userId || '');
+        const removed = await authService.deleteLecturerAccount(userId);
+        if (!removed) {
+          res.status(404).json({ error: 'Lecturer account not found.' });
+          return;
+        }
+
+        await auditService.recordEvent({
+          actorId: adminUser.id,
+          actorName: adminUser.fullName,
+          actorRole: adminUser.role,
+          action: 'lecturer_deleted',
+          category: 'deletion',
+          targetType: 'lecturer',
+          targetId: removed.id,
+          targetLabel: `${removed.fullName} (${removed.email})`,
+          details:
+            'Deleted lecturer account and revoked access immediately; uploaded files retained and labelled "former lecturer".',
+        });
+
+        res.json({ deleted: true, lecturer: removed });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    '/admin/audit-logs',
+    requireAuth,
+    requireApprovedAccount,
+    requireAdmin,
+    async (req, res, next) => {
+      try {
+        const rawCat =
+          typeof req.query.category === 'string' ? req.query.category : '';
+        const category: AuditCategory | null =
+          rawCat === 'approval' ||
+          rawCat === 'deletion' ||
+          rawCat === 'restricted_access'
+            ? rawCat
+            : null;
+        const search =
+          typeof req.query.search === 'string' ? req.query.search : '';
+
+        const logs = await auditService.listEvents({ category, search });
+        res.json({ events: logs });
       } catch (err) {
         next(err);
       }
@@ -386,6 +538,17 @@ export function createApiRouter(): Router {
       const permitted = all.filter((item) => canViewMaterial(user, item).allowed);
 
       const scopeMine = req.query.scope === 'mine';
+      const uploaderIdFilter =
+        typeof req.query.uploaderId === 'string' &&
+        req.query.uploaderId.trim() &&
+        (user.role === 'admin' || req.query.uploaderId.trim() === user.id)
+          ? req.query.uploaderId.trim()
+          : null;
+      const visibilityFilter =
+        user.role === 'admin' &&
+        (req.query.visibility === 'hidden' || req.query.visibility === 'visible')
+          ? req.query.visibility
+          : null;
       const statusFilter =
         typeof req.query.approvalStatus === 'string' &&
         VALID_STATUSES.has(req.query.approvalStatus)
@@ -412,6 +575,9 @@ export function createApiRouter(): Router {
 
       const filtered = permitted.filter((item) => {
         if (scopeMine && item.uploaderId !== user.id) return false;
+        if (uploaderIdFilter && item.uploaderId !== uploaderIdFilter) return false;
+        if (visibilityFilter === 'hidden' && !item.isHidden) return false;
+        if (visibilityFilter === 'visible' && item.isHidden) return false;
         if (statusFilter && item.approvalStatus !== statusFilter) return false;
         if (levelFilter && item.level !== levelFilter) return false;
         if (semesterFilter && item.semester !== semesterFilter) return false;
@@ -429,6 +595,7 @@ export function createApiRouter(): Router {
           ...publicFields,
           isSaved: savedIds.has(publicFields.id),
           canManage: canManageMaterial(user, publicFields as MaterialRecord).allowed,
+          canDownload: canDownloadMaterial(user, publicFields as MaterialRecord).allowed,
           canSave: canSaveMaterial(user, publicFields as MaterialRecord).allowed,
         }),
       );
@@ -489,6 +656,13 @@ export function createApiRouter(): Router {
       }
 
       const decision = canViewMaterial(user, material);
+      await logRestrictedMaterialEvent(
+        user,
+        material,
+        'metadata',
+        decision.allowed,
+        decision.reason,
+      );
       if (!decision.allowed) {
         sendUnauthorizedOrForbidden(res, 403, decision.reason);
         return;
@@ -499,6 +673,7 @@ export function createApiRouter(): Router {
         material: {
           ...publicFields,
           canManage: canManageMaterial(user, material).allowed,
+          canDownload: canDownloadMaterial(user, material).allowed,
           canSave: canSaveMaterial(user, material).allowed,
         },
       });
@@ -522,6 +697,13 @@ export function createApiRouter(): Router {
         }
 
         const decision = canViewMaterial(user, material);
+        await logRestrictedMaterialEvent(
+          user,
+          material,
+          'view',
+          decision.allowed,
+          decision.reason,
+        );
         if (!decision.allowed) {
           sendUnauthorizedOrForbidden(res, 403, decision.reason);
           return;
@@ -555,7 +737,14 @@ export function createApiRouter(): Router {
           return;
         }
 
-        const decision = canViewMaterial(user, material);
+        const decision = canDownloadMaterial(user, material);
+        await logRestrictedMaterialEvent(
+          user,
+          material,
+          'download',
+          decision.allowed,
+          decision.reason,
+        );
         if (!decision.allowed) {
           sendUnauthorizedOrForbidden(res, 403, decision.reason);
           return;
@@ -677,6 +866,8 @@ export function createApiRouter(): Router {
           fileBuffer,
         });
 
+        await logRestrictedMaterialEvent(user, created, 'upload', true);
+
         const { storageKey: _storageKey, ...publicFields } = created;
         res.status(201).json({ material: publicFields });
       } catch (err) {
@@ -702,6 +893,13 @@ export function createApiRouter(): Router {
 
         const decision = canManageMaterial(user, material);
         if (!decision.allowed) {
+          await logRestrictedMaterialEvent(
+            user,
+            material,
+            'update',
+            false,
+            decision.reason,
+          );
           sendUnauthorizedOrForbidden(res, 403, decision.reason);
           return;
         }
@@ -713,6 +911,7 @@ export function createApiRouter(): Router {
           level?: Level;
           contentType?: ContentType;
           approvalStatus?: ApprovalStatus;
+          isHidden?: boolean;
           semester?: Semester;
           session?: string;
         } = {};
@@ -773,6 +972,17 @@ export function createApiRouter(): Router {
           }
           patch.approvalStatus = req.body.approvalStatus as ApprovalStatus;
         }
+        if (typeof req.body?.isHidden === 'boolean') {
+          if (user.role !== 'admin') {
+            sendUnauthorizedOrForbidden(
+              res,
+              403,
+              'Only administrators can hide or unhide repository materials.',
+            );
+            return;
+          }
+          patch.isHidden = req.body.isHidden;
+        }
         if (typeof req.body?.semester === 'string') {
           if (!VALID_SEMESTERS.has(req.body.semester)) {
             res.status(400).json({ error: 'Invalid semester.' });
@@ -789,6 +999,46 @@ export function createApiRouter(): Router {
           res.status(404).json({ error: 'Material not found.' });
           return;
         }
+
+        if (
+          patch.approvalStatus &&
+          patch.approvalStatus !== material.approvalStatus &&
+          (patch.approvalStatus === 'approved' || patch.approvalStatus === 'rejected')
+        ) {
+          await auditService.recordEvent({
+            actorId: user.id,
+            actorName: user.fullName,
+            actorRole: user.role,
+            action:
+              patch.approvalStatus === 'approved'
+                ? 'material_approved'
+                : 'material_rejected',
+            category: 'approval',
+            targetType: 'material',
+            targetId: updated.id,
+            targetLabel: `${updated.courseCode} — ${updated.title}`,
+            details: `${user.role === 'admin' ? 'Admin' : 'Course lecturer'} marked material as ${patch.approvalStatus}.`,
+          });
+        }
+
+        if (typeof patch.isHidden === 'boolean' && patch.isHidden !== Boolean(material.isHidden)) {
+          await auditService.recordEvent({
+            actorId: user.id,
+            actorName: user.fullName,
+            actorRole: user.role,
+            action: patch.isHidden ? 'material_hidden' : 'material_unhidden',
+            category: 'approval',
+            targetType: 'material',
+            targetId: updated.id,
+            targetLabel: `${updated.courseCode} — ${updated.title}`,
+            details: patch.isHidden
+              ? 'Hidden from student repository catalog by administrator.'
+              : 'Restored visibility in student repository catalog by administrator.',
+          });
+        }
+
+        await logRestrictedMaterialEvent(user, updated, 'update', true);
+
         const { storageKey: _storageKey, ...publicFields } = updated;
         res.json({ material: publicFields });
       } catch (err) {
@@ -814,11 +1064,30 @@ export function createApiRouter(): Router {
 
         const decision = canManageMaterial(user, material);
         if (!decision.allowed) {
+          await logRestrictedMaterialEvent(
+            user,
+            material,
+            'delete',
+            false,
+            decision.reason,
+          );
           sendUnauthorizedOrForbidden(res, 403, decision.reason);
           return;
         }
 
         await materialService.deleteMaterial(material.id);
+        await auditService.recordEvent({
+          actorId: user.id,
+          actorName: user.fullName,
+          actorRole: user.role,
+          action: 'material_deleted',
+          category: 'deletion',
+          targetType: 'material',
+          targetId: material.id,
+          targetLabel: `${material.courseCode} — ${material.title}`,
+          details: `Deleted ${material.contentType.replace('_', ' ')} (${material.fileName}).`,
+        });
+
         res.json({ deleted: true, id: material.id });
       } catch (err) {
         next(err);
@@ -968,6 +1237,14 @@ export function createApiRouter(): Router {
           endpoint: '/api/materials/mat-ece301-results-01',
           body: { approvalStatus: 'approved' },
           rule: 'Admin is view-only audit on results (403); Students blocked (403); owning Lecturer allowed (200).',
+        },
+        {
+          id: 'probe-scheme-download',
+          label: 'Download ECE 301 Marking Scheme (View-Only Audit Check)',
+          method: 'GET',
+          endpoint: '/api/materials/mat-ece301-scheme-01/download',
+          body: null,
+          rule: 'Admin is view-only on marking schemes & results (403); owning Lecturer allowed (200).',
         },
         {
           id: 'probe-cross-course-upload',

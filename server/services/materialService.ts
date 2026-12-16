@@ -41,8 +41,10 @@ class LocalMaterialService implements MaterialService {
       contentType: input.contentType,
       uploaderId: input.uploaderId,
       uploaderName: input.uploaderName,
+      uploaderIsFormerLecturer: false,
       uploadDate: new Date().toISOString().slice(0, 10),
       approvalStatus: input.approvalStatus ?? 'pending',
+      isHidden: false,
       fileName: path.basename(input.fileName),
       mimeType: input.mimeType || 'application/pdf',
       fileSizeBytes: sizeBytes,
@@ -79,6 +81,9 @@ class LocalMaterialService implements MaterialService {
     }
     if (patch.approvalStatus) {
       target.approvalStatus = patch.approvalStatus;
+    }
+    if (typeof patch.isHidden === 'boolean') {
+      target.isHidden = patch.isHidden;
     }
     if (patch.semester) {
       target.semester = patch.semester;

@@ -66,8 +66,10 @@ export interface MaterialRecord {
   contentType: ContentType;
   uploaderId: string;
   uploaderName: string;
+  uploaderIsFormerLecturer?: boolean;
   uploadDate: string;
   approvalStatus: ApprovalStatus;
+  isHidden?: boolean;
   fileName: string;
   mimeType: string;
   fileSizeBytes: number;
@@ -112,8 +114,44 @@ export interface UpdateMaterialInput {
   level?: Level;
   contentType?: ContentType;
   approvalStatus?: ApprovalStatus;
+  isHidden?: boolean;
   semester?: Semester;
   session?: string;
+}
+
+export type AuditCategory = 'approval' | 'deletion' | 'restricted_access';
+
+export type AuditAction =
+  | 'lecturer_approved'
+  | 'lecturer_rejected'
+  | 'lecturer_deleted'
+  | 'material_approved'
+  | 'material_rejected'
+  | 'material_hidden'
+  | 'material_unhidden'
+  | 'material_deleted'
+  | 'marking_scheme_viewed'
+  | 'marking_scheme_downloaded'
+  | 'marking_scheme_uploaded'
+  | 'marking_scheme_updated'
+  | 'results_viewed'
+  | 'results_downloaded'
+  | 'results_uploaded'
+  | 'results_updated'
+  | 'restricted_access_denied';
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  actorId: string;
+  actorName: string;
+  actorRole: Role;
+  action: AuditAction;
+  category: AuditCategory;
+  targetType: 'lecturer' | 'material';
+  targetId: string;
+  targetLabel: string;
+  details: string;
 }
 
 export interface RoleCapabilities {
@@ -170,6 +208,7 @@ export interface AuthService {
     userId: string,
     assignedCourses: string[],
   ): Promise<PublicUser | null>;
+  deleteLecturerAccount(userId: string): Promise<PublicUser | null>;
   getUserById(userId: string): Promise<PublicUser | null>;
   toPublicUser(user: UserRecord): PublicUser;
 }

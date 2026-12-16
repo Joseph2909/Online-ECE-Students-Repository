@@ -280,6 +280,19 @@
   }
 }
 
+.filter-bar-audit {
+  display: grid;
+  grid-template-columns: 2fr minmax(210px, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+@media (max-width: 720px) {
+  .filter-bar-audit {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Tables */
 .table-wrap {
   width: 100%;
