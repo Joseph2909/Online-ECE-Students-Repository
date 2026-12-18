@@ -1,4 +1,3 @@
-import { apiRequest } from './api.js';
 import {
   approvalLabel,
   clearChildren,
@@ -6,6 +5,11 @@ import {
   el,
   formatBytes,
 } from './dom.js';
+import {
+  createMaterial,
+  deleteMaterial,
+  updateMaterial,
+} from './supabaseDb.js';
 
 export const ALLOWED_EXTENSIONS = ['.pdf', '.epub', '.pptx', '.docx', '.xls', '.xlsx'];
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -226,36 +230,38 @@ export function openUploadMaterialModal(courses, user, onUploaded) {
       return;
     }
 
-    const formData = new FormData();
-    formData.append('title', titleInput.value.trim());
-    formData.append('courseCode', courseSelect.value);
-    formData.append('level', levelSelect.value);
-    formData.append('semester', semesterSelect.value);
-    formData.append('session', sessionInput.value.trim() || '2025/2026');
-    formData.append('contentType', typeSelect.value);
-    formData.append('file', file);
-
     submitBtn.disabled = true;
     submitBtn.textContent = 'Uploading...';
 
     try {
-      const res = await apiRequest('/api/materials', {
-        method: 'POST',
-        body: formData,
-      });
-      if (!res.ok || !res.data?.material) {
-        feedbackBox.hidden = false;
-        feedbackBox.className = 'notice notice-error';
-        feedbackBox.textContent =
-          res.data?.error || 'Upload failed. Check file format, size, and course scope.';
-        return;
-      }
+      const selectedCourse = uploadableCourses.find(
+        (c) => c.code === courseSelect.value,
+      );
+      const uploaded = await createMaterial(
+        {
+          title: titleInput.value.trim(),
+          courseCode: courseSelect.value,
+          courseTitle: selectedCourse?.title || courseSelect.value,
+          level: Number(levelSelect.value),
+          semester: semesterSelect.value,
+          session: sessionInput.value.trim() || '2025/2026',
+          contentType: typeSelect.value,
+          file,
+        },
+        user,
+      );
 
-      const uploaded = res.data.material;
       closeModal();
       if (typeof onUploaded === 'function') {
         await onUploaded(uploaded);
       }
+    } catch (err) {
+      feedbackBox.hidden = false;
+      feedbackBox.className = 'notice notice-error';
+      feedbackBox.textContent =
+        err instanceof Error
+          ? err.message
+          : 'Upload failed. Check file format, size, and course scope.';
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = 'Upload File';
@@ -435,27 +441,29 @@ export function openEditMaterialModal(material, courses, user, onSaved) {
     saveBtn.textContent = 'Saving...';
 
     try {
-      const res = await apiRequest(`/api/materials/${encodeURIComponent(material.id)}`, {
-        method: 'PATCH',
-        body: {
+      const selectedCourse = courses.find((c) => c.code === courseSelect.value);
+      const updated = await updateMaterial(
+        material.id,
+        {
           title: titleInput.value.trim(),
           courseCode: courseSelect.value,
+          courseTitle: selectedCourse?.title || material.courseTitle,
           level: Number(levelSelect.value),
           semester: semesterSelect.value,
           session: sessionInput.value.trim(),
           contentType: typeSelect.value,
         },
-      });
-      if (!res.ok) {
-        feedbackBox.hidden = false;
-        feedbackBox.className = 'notice notice-error';
-        feedbackBox.textContent = res.data?.error || 'Could not update material.';
-        return;
-      }
+        user,
+      );
       closeModal();
       if (typeof onSaved === 'function') {
-        await onSaved(res.data?.material);
+        await onSaved(updated);
       }
+    } catch (err) {
+      feedbackBox.hidden = false;
+      feedbackBox.className = 'notice notice-error';
+      feedbackBox.textContent =
+        err instanceof Error ? err.message : 'Could not update material.';
     } finally {
       saveBtn.disabled = false;
       saveBtn.textContent = 'Save Changes';
@@ -497,7 +505,7 @@ export function openEditMaterialModal(material, courses, user, onSaved) {
   document.body.appendChild(overlay);
 }
 
-export function openDeleteConfirmModal(material, onDeleted) {
+export function openDeleteConfirmModal(material, onDeleted, user = null) {
   let overlay = document.getElementById('delete-confirm-modal');
   if (overlay) overlay.remove();
 
@@ -522,18 +530,15 @@ export function openDeleteConfirmModal(material, onDeleted) {
     confirmBtn.textContent = 'Deleting...';
 
     try {
-      const res = await apiRequest(`/api/materials/${encodeURIComponent(material.id)}`, {
-        method: 'DELETE',
-      });
-      if (!res.ok) {
-        feedbackBox.hidden = false;
-        feedbackBox.textContent = res.data?.error || 'Could not delete material.';
-        return;
-      }
+      await deleteMaterial(material.id, material.storageKey, user);
       closeModal();
       if (typeof onDeleted === 'function') {
         await onDeleted(material.id);
       }
+    } catch (err) {
+      feedbackBox.hidden = false;
+      feedbackBox.textContent =
+        err instanceof Error ? err.message : 'Could not delete material.';
     } finally {
       confirmBtn.disabled = false;
       confirmBtn.textContent = 'Delete Material';

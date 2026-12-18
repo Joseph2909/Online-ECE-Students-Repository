@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { AuthService, Level, PublicUser, Role, UserRecord } from '../types.ts';
+import { courseService } from './courseService.ts';
 import { localDb } from './localStore.ts';
 
 const ADMIN_USER_ID = 'user-admin-env';
@@ -242,7 +243,9 @@ class LocalAuthService implements AuthService {
     const salt = crypto.randomBytes(16).toString('hex');
     const passwordHash = hashPassword(input.password, salt);
 
-    const validCourseCodes = new Set(localDb.courses.map((c) => c.code));
+    const validCourseCodes = new Set(
+      (await courseService.listCourses()).map((c) => c.code),
+    );
     const safeCourses = Array.isArray(input.assignedCourses)
       ? input.assignedCourses
           .map((c) => String(c).trim().toUpperCase())
@@ -314,7 +317,9 @@ class LocalAuthService implements AuthService {
     }
 
     if (Array.isArray(decision.assignedCourses)) {
-      const validCourseCodes = new Set(localDb.courses.map((c) => c.code));
+      const validCourseCodes = new Set(
+        (await courseService.listCourses()).map((c) => c.code),
+      );
       user.assignedCourses = decision.assignedCourses
         .map((c) => String(c).trim().toUpperCase())
         .filter((c) => validCourseCodes.has(c));
@@ -337,7 +342,9 @@ class LocalAuthService implements AuthService {
       return null;
     }
 
-    const validCourseCodes = new Set(localDb.courses.map((c) => c.code));
+    const validCourseCodes = new Set(
+      (await courseService.listCourses()).map((c) => c.code),
+    );
     user.assignedCourses = Array.from(
       new Set(
         assignedCourses
@@ -400,7 +407,9 @@ class LocalAuthService implements AuthService {
     const role: 'student' | 'lecturer' =
       input.role === 'lecturer' ? 'lecturer' : 'student';
     const isStudent = role === 'student';
-    const validCourseCodes = new Set(localDb.courses.map((c) => c.code));
+    const validCourseCodes = new Set(
+      (await courseService.listCourses()).map((c) => c.code),
+    );
     const safeCourses = Array.isArray(input.assignedCourses)
       ? input.assignedCourses
           .map((c) => String(c).trim().toUpperCase())

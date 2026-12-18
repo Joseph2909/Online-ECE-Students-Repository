@@ -408,6 +408,106 @@
           </section>
 
           <section
+            id="admin-courses-section"
+            class="surface"
+            hidden
+            aria-labelledby="admin-courses-title"
+          >
+            <div class="surface-header">
+              <div>
+                <h2 id="admin-courses-title" class="section-title">
+                  Manage Department Courses
+                </h2>
+                <p id="admin-courses-caption" class="section-caption">
+                  Add or remove departmental courses. Changes sync to the server, lecturer course assignments, upload forms, and student catalog immediately.
+                </p>
+              </div>
+            </div>
+
+            <div
+              id="admin-courses-feedback"
+              class="notice"
+              hidden
+              style="margin-bottom: 16px"
+            ></div>
+
+            <form
+              id="admin-course-form"
+              class="filter-bar-extended"
+              style="margin-bottom: 16px"
+            >
+              <div class="field-group">
+                <label for="admin-course-code" class="field-label">Course Code</label>
+                <input
+                  id="admin-course-code"
+                  type="text"
+                  class="input mono"
+                  placeholder="e.g. ECE 405"
+                  required
+                />
+              </div>
+
+              <div class="field-group" style="grid-column: span 2">
+                <label for="admin-course-title" class="field-label">Course Title</label>
+                <input
+                  id="admin-course-title"
+                  type="text"
+                  class="input"
+                  placeholder="e.g. Optical Fiber Communications"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="admin-course-level" class="field-label">Level</label>
+                <select id="admin-course-level" class="select">
+                  <option value="100">100 Level</option>
+                  <option value="200">200 Level</option>
+                  <option value="300" selected>300 Level</option>
+                  <option value="400">400 Level</option>
+                  <option value="500">500 Level</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="admin-course-semester" class="field-label">Semester</label>
+                <select id="admin-course-semester" class="select">
+                  <option value="First">First Semester</option>
+                  <option value="Second">Second Semester</option>
+                </select>
+              </div>
+
+              <button
+                id="admin-course-submit-btn"
+                type="submit"
+                class="btn btn-primary"
+              >
+                Add Course
+              </button>
+            </form>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Course Code</th>
+                    <th>Course Title</th>
+                    <th>Level</th>
+                    <th>Semester</th>
+                    <th>Assigned Lecturers</th>
+                    <th class="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-courses-body">
+                  <tr>
+                    <td colspan="6" class="empty-state">Loading courses...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section
             id="recent-materials-section"
             class="surface"
             hidden

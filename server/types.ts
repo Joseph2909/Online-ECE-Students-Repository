@@ -125,6 +125,8 @@ export type AuditAction =
   | 'lecturer_approved'
   | 'lecturer_rejected'
   | 'lecturer_deleted'
+  | 'course_added'
+  | 'course_removed'
   | 'material_approved'
   | 'material_rejected'
   | 'material_hidden'
@@ -148,7 +150,7 @@ export interface AuditLogEntry {
   actorRole: Role;
   action: AuditAction;
   category: AuditCategory;
-  targetType: 'lecturer' | 'material';
+  targetType: 'course' | 'lecturer' | 'material';
   targetId: string;
   targetLabel: string;
   details: string;
@@ -225,6 +227,13 @@ export interface CourseService {
   listCourses(): Promise<CourseRecord[]>;
   getCourseByCode(code: string): Promise<CourseRecord | null>;
   listCoursesForLecturer(lecturerId: string): Promise<CourseRecord[]>;
+  createCourse(input: {
+    code: string;
+    title: string;
+    level: Level;
+    semester: Semester;
+  }): Promise<{ course?: CourseRecord; error?: string; statusCode?: number }>;
+  deleteCourse(code: string): Promise<CourseRecord | null>;
 }
 
 export interface MaterialService {

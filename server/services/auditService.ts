@@ -13,7 +13,7 @@ export interface RecordAuditInput {
   actorRole: Role;
   action: AuditAction;
   category: AuditCategory;
-  targetType: 'lecturer' | 'material';
+  targetType: 'course' | 'lecturer' | 'material';
   targetId: string;
   targetLabel: string;
   details: string;

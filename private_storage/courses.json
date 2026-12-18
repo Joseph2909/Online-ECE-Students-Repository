@@ -1,0 +1,74 @@
+[
+  {
+    "code": "ECE 101",
+    "title": "Introduction to Electrical & Computer Engineering",
+    "level": 100,
+    "semester": "First",
+    "lecturerId": "user-lecturer-2",
+    "lecturerName": "Engr. Funke Adebayo"
+  },
+  {
+    "code": "ECE 201",
+    "title": "Circuit Theory I",
+    "level": 200,
+    "semester": "First",
+    "lecturerId": "user-lecturer-2",
+    "lecturerName": "Engr. Funke Adebayo"
+  },
+  {
+    "code": "ECE 204",
+    "title": "Digital Logic Design",
+    "level": 200,
+    "semester": "Second",
+    "lecturerId": "user-lecturer-2",
+    "lecturerName": "Engr. Funke Adebayo"
+  },
+  {
+    "code": "ECE 301",
+    "title": "Signals and Systems",
+    "level": 300,
+    "semester": "First",
+    "lecturerId": "user-lecturer-1",
+    "lecturerName": "Engr. Dr. Osahon Igbinovia"
+  },
+  {
+    "code": "ECE 305",
+    "title": "Microprocessor Systems & Assembly",
+    "level": 300,
+    "semester": "Second",
+    "lecturerId": "user-lecturer-1",
+    "lecturerName": "Engr. Dr. Osahon Igbinovia"
+  },
+  {
+    "code": "ECE 401",
+    "title": "Control Systems Engineering",
+    "level": 400,
+    "semester": "First",
+    "lecturerId": "user-lecturer-2",
+    "lecturerName": "Engr. Funke Adebayo"
+  },
+  {
+    "code": "ECE 404",
+    "title": "Computer Networks & Data Communication",
+    "level": 400,
+    "semester": "Second",
+    "lecturerId": "user-lecturer-2",
+    "lecturerName": "Engr. Funke Adebayo"
+  },
+  {
+    "code": "ECE 501",
+    "title": "Embedded Systems & VLSI Design",
+    "level": 500,
+    "semester": "First",
+    "lecturerId": "user-lecturer-1",
+    "lecturerName": "Engr. Dr. Osahon Igbinovia"
+  },
+  {
+    "code": "ECE 503",
+    "title": "Power Systems Protection & Control",
+    "level": 500,
+    "semester": "Second",
+    "lecturerId": "user-lecturer-1",
+    "lecturerName": "Engr. Dr. Osahon Igbinovia"
+  }
+]

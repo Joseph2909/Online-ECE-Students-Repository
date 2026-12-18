@@ -7,6 +7,11 @@ import {
   formatBytes,
   roleLabel,
 } from './dom.js';
+import {
+  ensureUserProfile,
+  getMaterialSignedUrl,
+  triggerMaterialDownload,
+} from './supabaseDb.js';
 
 function createNavIcon(kind) {
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -32,7 +37,9 @@ function createNavIcon(kind) {
   return svg;
 }
 
-export function openPreviewModal(material) {
+let previewRequestSeq = 0;
+
+export async function openPreviewModal(material) {
   const overlay = document.getElementById('preview-modal');
   const titleEl = document.getElementById('preview-modal-title');
   const frameEl = document.getElementById('preview-modal-frame');
@@ -40,16 +47,9 @@ export function openPreviewModal(material) {
   const modalBody = frameEl?.parentElement;
   if (!overlay || !titleEl || !frameEl || !downloadBtn || !modalBody) return;
 
+  const requestId = ++previewRequestSeq;
   titleEl.textContent = `${material.courseCode} — ${material.title}`;
   const allowDownload = material.canDownload !== false;
-
-  if (allowDownload) {
-    downloadBtn.hidden = false;
-    downloadBtn.href = `/api/materials/${encodeURIComponent(material.id)}/download`;
-  } else {
-    downloadBtn.hidden = true;
-    downloadBtn.href = '#';
-  }
 
   const existingFallback = modalBody.querySelector('.preview-nonpdf');
   if (existingFallback) {
@@ -59,44 +59,92 @@ export function openPreviewModal(material) {
   const isPdf =
     material.mimeType === 'application/pdf' ||
     String(material.fileName || '').toLowerCase().endsWith('.pdf');
+  const ext = String(material.fileName || '').split('.').pop()?.toUpperCase() || 'FILE';
 
-  if (isPdf) {
-    downloadBtn.textContent = 'Download PDF';
-    frameEl.hidden = false;
-    frameEl.src = allowDownload
-      ? `/api/materials/${encodeURIComponent(material.id)}/view`
-      : `/api/materials/${encodeURIComponent(material.id)}/view#toolbar=0`;
-  } else {
-    const ext = String(material.fileName || '').split('.').pop()?.toUpperCase() || 'FILE';
-    downloadBtn.textContent = `Download ${ext}`;
-    frameEl.hidden = true;
-    frameEl.src = 'about:blank';
-    const children = [
-      el('div', { className: 'cell-title', text: `${material.fileName}` }),
-      el('div', {
-        className: 'cell-meta',
-        text: `${contentTypeLabel(material.contentType)} · ${formatBytes(material.fileSizeBytes)} · ${material.courseCode}`,
-      }),
-      el('div', {
-        className: 'section-caption',
-        text: allowDownload
-          ? `Browser preview is available for PDF files. Download this ${ext} document to open it on your device.`
-          : `View-only audit policy: downloading ${contentTypeLabel(material.contentType).toLowerCase()} (${ext}) is disabled for Administrator accounts.`,
-      }),
-    ];
-    if (allowDownload) {
-      children.push(
-        el('a', {
-          href: `/api/materials/${encodeURIComponent(material.id)}/download`,
-          className: 'btn btn-primary btn-sm',
-          text: `Download ${ext} File`,
-        }),
-      );
-    }
-    modalBody.appendChild(el('div', { className: 'preview-nonpdf' }, children));
-  }
+  downloadBtn.hidden = !allowDownload;
+  downloadBtn.href = '#';
+  downloadBtn.textContent = isPdf ? 'Download PDF' : `Download ${ext}`;
+  downloadBtn.onclick = null;
 
+  frameEl.hidden = true;
+  frameEl.src = 'about:blank';
+
+  const loadingPanel = el('div', { className: 'preview-nonpdf' }, [
+    el('div', { className: 'cell-title', text: material.fileName || material.title }),
+    el('div', { className: 'section-caption', text: 'Generating secure signed URL...' }),
+  ]);
+  modalBody.appendChild(loadingPanel);
   overlay.classList.add('is-open');
+
+  try {
+    const [viewUrl, downloadUrl] = await Promise.all([
+      isPdf ? getMaterialSignedUrl(material, 'view') : Promise.resolve(''),
+      allowDownload ? getMaterialSignedUrl(material, 'download') : Promise.resolve(''),
+    ]);
+
+    if (requestId !== previewRequestSeq) return;
+    loadingPanel.remove();
+
+    if (allowDownload && downloadUrl) {
+      downloadBtn.hidden = false;
+      downloadBtn.href = downloadUrl;
+      downloadBtn.setAttribute('download', material.fileName || 'document');
+      downloadBtn.onclick = (event) => {
+        event.preventDefault();
+        triggerMaterialDownload(material, downloadBtn);
+      };
+    } else {
+      downloadBtn.hidden = true;
+      downloadBtn.href = '#';
+    }
+
+    if (isPdf) {
+      frameEl.hidden = false;
+      frameEl.src = allowDownload ? viewUrl : `${viewUrl}#toolbar=0`;
+    } else {
+      frameEl.hidden = true;
+      frameEl.src = 'about:blank';
+      const children = [
+        el('div', { className: 'cell-title', text: `${material.fileName}` }),
+        el('div', {
+          className: 'cell-meta',
+          text: `${contentTypeLabel(material.contentType)} · ${formatBytes(material.fileSizeBytes)} · ${material.courseCode}`,
+        }),
+        el('div', {
+          className: 'section-caption',
+          text: allowDownload
+            ? `Browser preview is available for PDF files. Download this ${ext} document to open it on your device.`
+            : `View-only audit policy: downloading ${contentTypeLabel(material.contentType).toLowerCase()} (${ext}) is disabled for Administrator accounts.`,
+        }),
+      ];
+      if (allowDownload) {
+        children.push(
+          el('button', {
+            type: 'button',
+            className: 'btn btn-primary btn-sm',
+            text: `Download ${ext} File`,
+            onClick: (event) => triggerMaterialDownload(material, event.currentTarget),
+          }),
+        );
+      }
+      modalBody.appendChild(el('div', { className: 'preview-nonpdf' }, children));
+    }
+  } catch (err) {
+    if (requestId !== previewRequestSeq) return;
+    loadingPanel.remove();
+    downloadBtn.hidden = true;
+    modalBody.appendChild(
+      el('div', { className: 'preview-nonpdf' }, [
+        el('div', {
+          className: 'notice notice-error',
+          text:
+            err instanceof Error
+              ? err.message
+              : 'Could not generate a signed URL for this private file.',
+        }),
+      ]),
+    );
+  }
 }
 
 export function closePreviewModal() {
@@ -135,6 +183,11 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
   if (user.accountStatus !== 'approved') {
     window.location.href = '/pending.html';
     return null;
+  }
+
+  const sbProfile = await ensureUserProfile(user);
+  if (sbProfile && Array.isArray(sbProfile.assigned_courses)) {
+    user.assignedCourses = sbProfile.assigned_courses;
   }
 
   const sidebar = document.getElementById('app-sidebar');
@@ -269,6 +322,7 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
       document.getElementById('delete-confirm-modal')?.remove();
       document.getElementById('admin-lecturer-uploads-modal')?.remove();
       document.getElementById('delete-lecturer-modal')?.remove();
+      document.getElementById('delete-course-modal')?.remove();
     }
   });
 

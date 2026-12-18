@@ -14,6 +14,16 @@ import {
   openUploadMaterialModal,
 } from './materialModals.js';
 import { initAppShell, openPreviewModal } from './shell.js';
+import {
+  adminAddCourse,
+  adminDeleteCourse,
+  loadCourses,
+  loadMaterials as fetchSupabaseMaterials,
+  loadSavedMaterials,
+  removeSavedBookmark,
+  triggerMaterialDownload,
+  updateMaterial,
+} from './supabaseDb.js';
 
 const STUDENT_VIEW_KEY = 'iuo_ece_student_view_mode';
 
@@ -42,6 +52,14 @@ function showStudentSavedFeedback(message, isError = false) {
 
 function showAdminFeedback(message, isError = false) {
   const box = document.getElementById('admin-feedback');
+  if (!box) return;
+  box.hidden = false;
+  box.className = `notice ${isError ? 'notice-error' : 'notice-ok'}`;
+  box.textContent = message;
+}
+
+function showAdminCoursesFeedback(message, isError = false) {
+  const box = document.getElementById('admin-courses-feedback');
   if (!box) return;
   box.hidden = false;
   box.className = `notice ${isError ? 'notice-error' : 'notice-ok'}`;
@@ -178,20 +196,20 @@ function getFilteredStudentSaved() {
 }
 
 async function handleRemoveFromDashboard(item) {
-  const res = await apiRequest(`/api/saved/${encodeURIComponent(item.id)}`, {
-    method: 'DELETE',
-  });
-  if (!res.ok) {
+  try {
+    await removeSavedBookmark(item.id);
     showStudentSavedFeedback(
-      res.data?.error || 'Could not remove material from your dashboard.',
+      `Removed "${item.title}" from your dashboard. The course file remains available in Materials.`,
+    );
+    await refreshAllDashboardData();
+  } catch (err) {
+    showStudentSavedFeedback(
+      err instanceof Error
+        ? err.message
+        : 'Could not remove material from your dashboard.',
       true,
     );
-    return;
   }
-  showStudentSavedFeedback(
-    `Removed "${item.title}" from your dashboard. The course file remains available in Materials.`,
-  );
-  await refreshAllDashboardData();
 }
 
 function renderStudentSavedSection() {
@@ -268,10 +286,14 @@ function renderStudentSavedSection() {
               text: 'View',
               onClick: () => openPreviewModal(item),
             }),
-            el('a', {
-              href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+            el('button', {
+              type: 'button',
               className: 'btn btn-sm',
               text: 'Download',
+              onClick: (event) =>
+                triggerMaterialDownload(item, event.currentTarget, (msg) =>
+                  showStudentSavedFeedback(msg, true),
+                ),
             }),
             el('button', {
               type: 'button',
@@ -329,10 +351,14 @@ function renderStudentSavedSection() {
                   text: 'View',
                   onClick: () => openPreviewModal(item),
                 }),
-                el('a', {
-                  href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+                el('button', {
+                  type: 'button',
                   className: 'btn btn-sm',
                   text: 'Download',
+                  onClick: (event) =>
+                    triggerMaterialDownload(item, event.currentTarget, (msg) =>
+                      showStudentSavedFeedback(msg, true),
+                    ),
                 }),
                 el('button', {
                   type: 'button',
@@ -442,10 +468,16 @@ function renderRecentMaterials(materials, user) {
 
     if (item.canDownload !== false) {
       actions.push(
-        el('a', {
-          href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+        el('button', {
+          type: 'button',
           className: 'btn btn-sm',
           text: 'Download',
+          onClick: (event) =>
+            triggerMaterialDownload(item, event.currentTarget, (msg) => {
+              if (isAdmin) {
+                showAdminFeedback(msg, true);
+              }
+            }),
         }),
       );
     }
@@ -459,19 +491,17 @@ function renderRecentMaterials(materials, user) {
               className: 'btn btn-sm btn-primary',
               text: 'Approve',
               onClick: async () => {
-                const res = await apiRequest(
-                  `/api/materials/${encodeURIComponent(item.id)}`,
-                  {
-                    method: 'PATCH',
-                    body: { approvalStatus: 'approved' },
-                  },
-                );
-                if (res.ok) {
+                try {
+                  await updateMaterial(
+                    item.id,
+                    { approvalStatus: 'approved' },
+                    user,
+                  );
                   showAdminFeedback(`Approved "${item.title}" (${item.courseCode}).`);
                   await refreshAllDashboardData();
-                } else {
+                } catch (err) {
                   showAdminFeedback(
-                    res.data?.error || 'Could not approve material.',
+                    err instanceof Error ? err.message : 'Could not approve material.',
                     true,
                   );
                 }
@@ -487,23 +517,19 @@ function renderRecentMaterials(materials, user) {
             text: item.isHidden ? 'Unhide' : 'Hide',
             onClick: async () => {
               const nextHidden = !item.isHidden;
-              const res = await apiRequest(
-                `/api/materials/${encodeURIComponent(item.id)}`,
-                {
-                  method: 'PATCH',
-                  body: { isHidden: nextHidden },
-                },
-              );
-              if (res.ok) {
+              try {
+                await updateMaterial(item.id, { isHidden: nextHidden }, user);
                 showAdminFeedback(
                   nextHidden
                     ? `Hidden "${item.title}" from student view.`
                     : `Restored "${item.title}" visibility for students.`,
                 );
                 await refreshAllDashboardData();
-              } else {
+              } catch (err) {
                 showAdminFeedback(
-                  res.data?.error || 'Could not update material visibility.',
+                  err instanceof Error
+                    ? err.message
+                    : 'Could not update material visibility.',
                   true,
                 );
               }
@@ -517,10 +543,14 @@ function renderRecentMaterials(materials, user) {
             className: 'btn btn-sm btn-danger',
             text: 'Delete',
             onClick: () =>
-              openDeleteConfirmModal(item, async () => {
-                showAdminFeedback(`Deleted "${item.title}" (${item.courseCode}).`);
-                await refreshAllDashboardData();
-              }),
+              openDeleteConfirmModal(
+                item,
+                async () => {
+                  showAdminFeedback(`Deleted "${item.title}" (${item.courseCode}).`);
+                  await refreshAllDashboardData();
+                },
+                user,
+              ),
           }),
         );
       } else {
@@ -559,20 +589,15 @@ function renderRecentMaterials(materials, user) {
   }
 }
 
-function buildLecturerUploadsQuery() {
-  const params = new URLSearchParams({ scope: 'mine' });
-  const search = document.getElementById('lec-filter-search')?.value.trim();
-  const level = document.getElementById('lec-filter-level')?.value;
-  const semester = document.getElementById('lec-filter-semester')?.value;
-  const contentType = document.getElementById('lec-filter-type')?.value;
-  const status = document.getElementById('lec-filter-status')?.value;
-
-  if (search) params.set('search', search);
-  if (level) params.set('level', level);
-  if (semester) params.set('semester', semester);
-  if (contentType) params.set('contentType', contentType);
-  if (status) params.set('approvalStatus', status);
-  return params.toString();
+function getLecturerUploadFilters() {
+  return {
+    scope: 'mine',
+    search: document.getElementById('lec-filter-search')?.value.trim() || '',
+    level: document.getElementById('lec-filter-level')?.value || '',
+    semester: document.getElementById('lec-filter-semester')?.value || '',
+    contentType: document.getElementById('lec-filter-type')?.value || '',
+    approvalStatus: document.getElementById('lec-filter-status')?.value || '',
+  };
 }
 
 async function loadLecturerUploads() {
@@ -582,10 +607,19 @@ async function loadLecturerUploads() {
   const countEl = document.getElementById('lecturer-uploads-count');
   if (!tbody) return;
 
-  const res = await apiRequest(`/api/materials?${buildLecturerUploadsQuery()}`);
-  if (!res.ok || !res.data) return;
-
-  const uploads = res.data.materials || [];
+  let uploads = [];
+  try {
+    const res = await fetchSupabaseMaterials(
+      getLecturerUploadFilters(),
+      activeSession.user,
+    );
+    uploads = res.materials || [];
+  } catch (err) {
+    showLecturerFeedback(
+      err instanceof Error ? err.message : 'Could not load uploaded materials.',
+      true,
+    );
+  }
   clearChildren(tbody);
 
   if (countEl) {
@@ -613,10 +647,14 @@ async function loadLecturerUploads() {
         text: 'View',
         onClick: () => openPreviewModal(item),
       }),
-      el('a', {
-        href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+      el('button', {
+        type: 'button',
         className: 'btn btn-sm',
         text: 'Download',
+        onClick: (event) =>
+          triggerMaterialDownload(item, event.currentTarget, (msg) =>
+            showLecturerFeedback(msg, true),
+          ),
       }),
     ];
 
@@ -641,21 +679,21 @@ async function loadLecturerUploads() {
             className: 'btn btn-sm btn-primary',
             text: 'Approve',
             onClick: async () => {
-              const patchRes = await apiRequest(
-                `/api/materials/${encodeURIComponent(item.id)}`,
-                {
-                  method: 'PATCH',
-                  body: { approvalStatus: 'approved' },
-                },
-              );
-              if (patchRes.ok) {
+              try {
+                await updateMaterial(
+                  item.id,
+                  { approvalStatus: 'approved' },
+                  activeSession.user,
+                );
                 showLecturerFeedback(
                   `Approved past question "${item.title}" (${item.courseCode}). Students can now access it.`,
                 );
                 await refreshAllDashboardData();
-              } else {
+              } catch (err) {
                 showLecturerFeedback(
-                  patchRes.data?.error || 'Could not approve past question.',
+                  err instanceof Error
+                    ? err.message
+                    : 'Could not approve past question.',
                   true,
                 );
               }
@@ -670,10 +708,14 @@ async function loadLecturerUploads() {
           className: 'btn btn-sm btn-danger',
           text: 'Delete',
           onClick: () =>
-            openDeleteConfirmModal(item, async () => {
-              showLecturerFeedback(`Deleted "${item.title}" (${item.courseCode}).`);
-              await refreshAllDashboardData();
-            }),
+            openDeleteConfirmModal(
+              item,
+              async () => {
+                showLecturerFeedback(`Deleted "${item.title}" (${item.courseCode}).`);
+                await refreshAllDashboardData();
+              },
+              activeSession?.user,
+            ),
         }),
       );
     }
@@ -713,12 +755,16 @@ async function loadLecturerPendingPastQuestions() {
   const tbody = document.getElementById('lecturer-pending-pq-body');
   if (!tbody) return;
 
-  const res = await apiRequest(
-    '/api/materials?contentType=past_questions&approvalStatus=pending',
-  );
-  if (!res.ok || !res.data) return;
-
-  const pending = (res.data.materials || []).filter((item) => item.canManage);
+  let pending = [];
+  try {
+    const res = await fetchSupabaseMaterials(
+      { contentType: 'past_questions', approvalStatus: 'pending' },
+      activeSession.user,
+    );
+    pending = (res.materials || []).filter((item) => item.canManage);
+  } catch {
+    pending = [];
+  }
   clearChildren(tbody);
 
   if (pending.length === 0) {
@@ -762,28 +808,37 @@ async function loadLecturerPendingPastQuestions() {
               text: 'View',
               onClick: () => openPreviewModal(item),
             }),
-            el('a', {
-              href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+            el('button', {
+              type: 'button',
               className: 'btn btn-sm',
               text: 'Download',
+              onClick: (event) =>
+                triggerMaterialDownload(item, event.currentTarget, (msg) =>
+                  showLecturerFeedback(msg, true),
+                ),
             }),
             el('button', {
               type: 'button',
               className: 'btn btn-sm btn-primary',
               text: 'Approve',
               onClick: async () => {
-                const patchRes = await apiRequest(
-                  `/api/materials/${encodeURIComponent(item.id)}`,
-                  {
-                    method: 'PATCH',
-                    body: { approvalStatus: 'approved' },
-                  },
-                );
-                if (patchRes.ok) {
+                try {
+                  await updateMaterial(
+                    item.id,
+                    { approvalStatus: 'approved' },
+                    activeSession.user,
+                  );
                   showLecturerFeedback(
                     `Approved past question "${item.title}" (${item.courseCode}).`,
                   );
                   await refreshAllDashboardData();
+                } catch (err) {
+                  showLecturerFeedback(
+                    err instanceof Error
+                      ? err.message
+                      : 'Could not approve past question.',
+                    true,
+                  );
                 }
               },
             }),
@@ -792,18 +847,23 @@ async function loadLecturerPendingPastQuestions() {
               className: 'btn btn-sm btn-danger',
               text: 'Reject',
               onClick: async () => {
-                const patchRes = await apiRequest(
-                  `/api/materials/${encodeURIComponent(item.id)}`,
-                  {
-                    method: 'PATCH',
-                    body: { approvalStatus: 'rejected' },
-                  },
-                );
-                if (patchRes.ok) {
+                try {
+                  await updateMaterial(
+                    item.id,
+                    { approvalStatus: 'rejected' },
+                    activeSession.user,
+                  );
                   showLecturerFeedback(
                     `Marked past question "${item.title}" (${item.courseCode}) as Rejected.`,
                   );
                   await refreshAllDashboardData();
+                } catch (err) {
+                  showLecturerFeedback(
+                    err instanceof Error
+                      ? err.message
+                      : 'Could not reject past question.',
+                    true,
+                  );
                 }
               },
             }),
@@ -818,33 +878,59 @@ async function refreshAllDashboardData() {
   if (!activeSession) return;
   const { user } = activeSession;
 
-  const requests = [
-    apiRequest('/api/materials'),
-    apiRequest('/api/courses'),
-  ];
-  if (user.role === 'student') {
-    requests.push(apiRequest('/api/saved'));
-  } else if (user.role === 'admin') {
-    requests.push(apiRequest('/api/admin/lecturers'));
+  let materialsResult = { materials: [], counts: {} };
+  let coursesList = [];
+  let savedList = [];
+  let adminLecturersRes = null;
+
+  try {
+    const tasks = [
+      fetchSupabaseMaterials({}, user),
+      loadCourses(user),
+    ];
+    if (user.role === 'student') {
+      tasks.push(loadSavedMaterials(user));
+    } else if (user.role === 'admin') {
+      tasks.push(apiRequest('/api/admin/lecturers'));
+    }
+
+    const [matRes, coursesRes, extraRes] = await Promise.all(tasks);
+    materialsResult = matRes;
+    coursesList = coursesRes;
+    if (user.role === 'student') {
+      savedList = extraRes || [];
+    } else if (user.role === 'admin') {
+      adminLecturersRes = extraRes;
+    }
+  } catch (err) {
+    const msg =
+      err instanceof Error ? err.message : 'Could not load data from Supabase.';
+    if (user.role === 'student') {
+      showStudentSavedFeedback(msg, true);
+    } else if (user.role === 'lecturer') {
+      showLecturerFeedback(msg, true);
+    } else {
+      showAdminFeedback(msg, true);
+    }
   }
 
-  const [materialsRes, coursesRes, extraRes] = await Promise.all(requests);
-  cachedCourses = coursesRes.data?.courses || [];
+  cachedCourses = coursesList;
 
   if (user.role === 'student') {
-    studentSavedItems = extraRes?.ok ? extraRes.data?.saved || [] : [];
+    studentSavedItems = savedList;
     renderStudentSavedSection();
   } else if (user.role === 'admin') {
-    cachedLecturers = extraRes?.ok ? extraRes.data?.lecturers || [] : [];
+    cachedLecturers = adminLecturersRes?.ok
+      ? adminLecturersRes.data?.lecturers || []
+      : [];
     renderAdminPendingLecturers(cachedLecturers);
     renderAdminAllLecturers(cachedLecturers);
+    renderAdminCourses(cachedCourses, cachedLecturers);
   }
 
-  if (materialsRes.ok && materialsRes.data) {
-    renderKpis(user, materialsRes.data.counts, cachedCourses);
-    if (user.role !== 'student') {
-      renderRecentMaterials(materialsRes.data.materials || [], user);
-    }
+  renderKpis(user, materialsResult.counts, cachedCourses);
+  if (user.role !== 'student') {
+    renderRecentMaterials(materialsResult.materials || [], user);
   }
 
   if (user.role === 'lecturer') {
@@ -1007,12 +1093,57 @@ async function initDashboard() {
 
   const adminPendingSection = document.getElementById('admin-pending-lecturers-section');
   const adminLecturersSection = document.getElementById('admin-lecturers-section');
+  const adminCoursesSection = document.getElementById('admin-courses-section');
   const adminAuditSection = document.getElementById('admin-audit-log-section');
 
   if (user.role === 'admin') {
     if (adminPendingSection) adminPendingSection.hidden = false;
     if (adminLecturersSection) adminLecturersSection.hidden = false;
+    if (adminCoursesSection) adminCoursesSection.hidden = false;
     if (adminAuditSection) adminAuditSection.hidden = false;
+
+    const courseForm = document.getElementById('admin-course-form');
+    courseForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const feedbackBox = document.getElementById('admin-courses-feedback');
+      if (feedbackBox) feedbackBox.hidden = true;
+
+      const codeInput = document.getElementById('admin-course-code');
+      const titleInput = document.getElementById('admin-course-title');
+      const levelSelect = document.getElementById('admin-course-level');
+      const semesterSelect = document.getElementById('admin-course-semester');
+      const submitBtn = document.getElementById('admin-course-submit-btn');
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Adding...';
+      }
+
+      try {
+        const created = await adminAddCourse({
+          code: codeInput?.value.trim() || '',
+          title: titleInput?.value.trim() || '',
+          level: Number(levelSelect?.value || 300),
+          semester: semesterSelect?.value || 'First',
+        });
+        showAdminCoursesFeedback(
+          `Added ${created.code} — ${created.title} (${created.level}L, ${created.semester} Semester).`,
+        );
+        if (codeInput) codeInput.value = '';
+        if (titleInput) titleInput.value = '';
+        await refreshAllDashboardData();
+      } catch (err) {
+        showAdminCoursesFeedback(
+          err instanceof Error ? err.message : 'Could not add course.',
+          true,
+        );
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Add Course';
+        }
+      }
+    });
 
     const auditCategoryEl = document.getElementById('audit-filter-category');
     const auditSearchEl = document.getElementById('audit-filter-search');
@@ -1024,6 +1155,7 @@ async function initDashboard() {
   } else {
     adminPendingSection?.remove();
     adminLecturersSection?.remove();
+    adminCoursesSection?.remove();
     adminAuditSection?.remove();
   }
 
@@ -1263,10 +1395,16 @@ async function openLecturerUploadsModal(lecturer) {
 
       if (item.canDownload !== false) {
         actions.push(
-          el('a', {
-            href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+          el('button', {
+            type: 'button',
             className: 'btn btn-sm',
             text: 'Download',
+            onClick: (event) =>
+              triggerMaterialDownload(item, event.currentTarget, (msg) => {
+                feedbackBox.hidden = false;
+                feedbackBox.className = 'notice notice-error';
+                feedbackBox.textContent = msg;
+              }),
           }),
         );
       }
@@ -1279,20 +1417,23 @@ async function openLecturerUploadsModal(lecturer) {
             text: item.isHidden ? 'Unhide' : 'Hide',
             onClick: async () => {
               const nextHidden = !item.isHidden;
-              const patchRes = await apiRequest(
-                `/api/materials/${encodeURIComponent(item.id)}`,
-                {
-                  method: 'PATCH',
-                  body: { isHidden: nextHidden },
-                },
-              );
-              if (patchRes.ok) {
+              try {
+                await updateMaterial(
+                  item.id,
+                  { isHidden: nextHidden },
+                  activeSession?.user,
+                );
                 feedbackBox.hidden = false;
                 feedbackBox.className = 'notice notice-ok';
                 feedbackBox.textContent = nextHidden
                   ? `Hidden "${item.title}" from student access.`
                   : `Restored "${item.title}" visibility.`;
                 await Promise.all([loadModalUploads(), refreshAllDashboardData()]);
+              } catch (err) {
+                feedbackBox.hidden = false;
+                feedbackBox.className = 'notice notice-error';
+                feedbackBox.textContent =
+                  err instanceof Error ? err.message : 'Could not update visibility.';
               }
             },
           }),
@@ -1303,12 +1444,16 @@ async function openLecturerUploadsModal(lecturer) {
             className: 'btn btn-sm btn-danger',
             text: 'Delete',
             onClick: () =>
-              openDeleteConfirmModal(item, async () => {
-                feedbackBox.hidden = false;
-                feedbackBox.className = 'notice notice-ok';
-                feedbackBox.textContent = `Deleted "${item.title}".`;
-                await Promise.all([loadModalUploads(), refreshAllDashboardData()]);
-              }),
+              openDeleteConfirmModal(
+                item,
+                async () => {
+                  feedbackBox.hidden = false;
+                  feedbackBox.className = 'notice notice-ok';
+                  feedbackBox.textContent = `Deleted "${item.title}".`;
+                  await Promise.all([loadModalUploads(), refreshAllDashboardData()]);
+                },
+                activeSession?.user,
+              ),
           }),
         );
       } else {
@@ -1347,19 +1492,20 @@ async function openLecturerUploadsModal(lecturer) {
   };
 
   const loadModalUploads = async () => {
-    const res = await apiRequest(
-      `/api/materials?uploaderId=${encodeURIComponent(lecturer.id)}`,
-    );
-    if (res.ok && res.data) {
-      renderUploads(res.data.materials || []);
-    } else {
+    try {
+      const res = await fetchSupabaseMaterials(
+        { uploaderId: lecturer.id },
+        activeSession?.user,
+      );
+      renderUploads(res.materials || []);
+    } catch (err) {
       clearChildren(tbody);
       tbody.appendChild(
         el('tr', {}, [
           el('td', {
             colSpan: '6',
             className: 'empty-state',
-            text: res.data?.error || 'Could not load uploads.',
+            text: err instanceof Error ? err.message : 'Could not load uploads.',
           }),
         ]),
       );
@@ -1488,11 +1634,142 @@ function openDeleteLecturerModal(lecturer) {
   document.body.appendChild(overlay);
 }
 
+function renderAdminCourses(courses, lecturers) {
+  const tbody = document.getElementById('admin-courses-body');
+  const caption = document.getElementById('admin-courses-caption');
+  if (!tbody) return;
+  clearChildren(tbody);
+
+  if (caption) {
+    caption.textContent = `${courses.length} departmental course${courses.length === 1 ? '' : 's'} active. Changes sync to the server, lecturer assignments, upload forms, and student catalog immediately.`;
+  }
+
+  if (courses.length === 0) {
+    tbody.appendChild(
+      el('tr', {}, [
+        el('td', {
+          colSpan: '6',
+          className: 'empty-state',
+          text: 'No courses in catalog. Use the form above to add a course.',
+        }),
+      ]),
+    );
+    return;
+  }
+
+  for (const course of courses) {
+    const assigned = (lecturers || [])
+      .filter((lec) => (lec.assignedCourses || []).includes(course.code))
+      .map((lec) => lec.fullName);
+
+    tbody.appendChild(
+      el('tr', {}, [
+        el('td', { className: 'mono cell-title', text: course.code }),
+        el('td', { text: course.title }),
+        el('td', { className: 'mono', text: `${course.level}L` }),
+        el('td', { text: `${course.semester} Semester` }),
+        el('td', {
+          className: assigned.length > 0 ? '' : 'cell-meta',
+          text: assigned.length > 0 ? assigned.join(', ') : 'None assigned',
+        }),
+        el('td', {}, [
+          el('div', { className: 'action-row' }, [
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-danger',
+              text: 'Remove',
+              onClick: () => openDeleteCourseModal(course),
+            }),
+          ]),
+        ]),
+      ]),
+    );
+  }
+}
+
+function openDeleteCourseModal(course) {
+  document.getElementById('delete-course-modal')?.remove();
+
+  const overlay = el('div', {
+    id: 'delete-course-modal',
+    className: 'modal-overlay is-open',
+    role: 'dialog',
+    'aria-modal': 'true',
+  });
+
+  const errorBox = el('div', { className: 'notice notice-error', hidden: true });
+  const closeModal = () => overlay.remove();
+  const confirmBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-sm btn-danger',
+    text: 'Remove Course',
+  });
+
+  confirmBtn.addEventListener('click', async () => {
+    errorBox.hidden = true;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Removing...';
+    try {
+      await adminDeleteCourse(course.code);
+      closeModal();
+      showAdminCoursesFeedback(
+        `Removed ${course.code} — ${course.title} from the course catalog.`,
+      );
+      await refreshAllDashboardData();
+    } catch (err) {
+      errorBox.hidden = false;
+      errorBox.textContent =
+        err instanceof Error ? err.message : 'Could not remove course.';
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = 'Remove Course';
+    }
+  });
+
+  const dialog = el('div', { className: 'modal-dialog modal-dialog-confirm' }, [
+    el('div', { className: 'modal-header' }, [
+      el('h3', { className: 'section-title', text: 'Remove Department Course' }),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-sm',
+        text: 'Cancel',
+        onClick: closeModal,
+      }),
+    ]),
+    el('div', { className: 'modal-body-padded form-stack' }, [
+      errorBox,
+      el('p', {
+        text: `Remove "${course.code} — ${course.title}" (${course.level}L, ${course.semester} Semester) from the repository catalog?`,
+      }),
+      el('p', {
+        className: 'section-caption',
+        text: 'Lecturers will no longer see this course in upload forms or profile course assignments. Existing uploaded materials remain archived.',
+      }),
+    ]),
+    el('div', { className: 'modal-footer' }, [
+      el('button', {
+        type: 'button',
+        className: 'btn btn-sm',
+        text: 'Keep Course',
+        onClick: closeModal,
+      }),
+      confirmBtn,
+    ]),
+  ]);
+
+  overlay.appendChild(dialog);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal();
+  });
+  document.body.appendChild(overlay);
+}
+
 function auditActionMeta(action) {
   const map = {
     lecturer_approved: { label: 'Lecturer Approved', cls: 'state-ok' },
     lecturer_rejected: { label: 'Lecturer Rejected', cls: 'state-warn' },
     lecturer_deleted: { label: 'Lecturer Deleted', cls: 'state-danger' },
+    course_added: { label: 'Course Added', cls: 'state-ok' },
+    course_removed: { label: 'Course Removed', cls: 'state-danger' },
     material_approved: { label: 'Material Approved', cls: 'state-ok' },
     material_rejected: { label: 'Material Rejected', cls: 'state-warn' },
     material_hidden: { label: 'Material Hidden', cls: 'state-warn' },
@@ -1586,7 +1863,9 @@ async function loadAdminAuditLogs() {
             text:
               evt.targetType === 'lecturer'
                 ? 'Lecturer Account'
-                : 'Repository Material',
+                : evt.targetType === 'course'
+                  ? 'Department Course'
+                  : 'Repository Material',
           }),
         ]),
         el('td', { text: evt.details }),

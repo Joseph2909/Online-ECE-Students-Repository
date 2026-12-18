@@ -96,3 +96,16 @@ export function formatBytes(bytes) {
   if (kb < 1024) return `${kb.toFixed(1)} KB`;
   return `${(kb / 1024).toFixed(2)} MB`;
 }
+
+export function materialFileUrl(material, mode = 'view') {
+  const safeMode = mode === 'download' ? 'download' : 'view';
+  if (material?.storageKey) {
+    const params = new URLSearchParams({
+      key: material.storageKey,
+      name: material.fileName || 'document.pdf',
+      mime: material.mimeType || 'application/pdf',
+    });
+    return `/api/files/${safeMode}?${params.toString()}`;
+  }
+  return `/api/materials/${encodeURIComponent(material.id)}/${safeMode}`;
+}

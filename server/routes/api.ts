@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
@@ -544,11 +545,104 @@ export function createApiRouter(): Router {
           isAssignedToUser:
             user.role === 'lecturer' && user.assignedCourses.includes(course.code),
         }));
-      res.json({ courses });
-    } catch (err) {
-      next(err);
-    }
-  });
+        res.json({ courses });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/admin/courses',
+    requireAuth,
+    requireApprovedAccount,
+    requireAdmin,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const adminUser = req.user!;
+        const code = typeof req.body?.code === 'string' ? req.body.code : '';
+        const title = typeof req.body?.title === 'string' ? req.body.title : '';
+        const rawLevel = Number(req.body?.level);
+        const semester =
+          typeof req.body?.semester === 'string' ? req.body.semester : '';
+
+        if (!VALID_LEVELS.has(rawLevel)) {
+          res.status(400).json({ error: 'Level must be 100, 200, 300, 400, or 500.' });
+          return;
+        }
+        if (!VALID_SEMESTERS.has(semester)) {
+          res.status(400).json({ error: 'Semester must be First or Second.' });
+          return;
+        }
+
+        const result = await courseService.createCourse({
+          code,
+          title,
+          level: rawLevel as Level,
+          semester: semester as Semester,
+        });
+
+        if (result.error || !result.course) {
+          res
+            .status(result.statusCode || 400)
+            .json({ error: result.error || 'Could not create course.' });
+          return;
+        }
+
+        await auditService.recordEvent({
+          actorId: adminUser.id,
+          actorName: adminUser.fullName,
+          actorRole: adminUser.role,
+          action: 'course_added',
+          category: 'approval',
+          targetType: 'course',
+          targetId: result.course.code,
+          targetLabel: `${result.course.code} — ${result.course.title}`,
+          details: `Added ${result.course.code} (${result.course.level}L, ${result.course.semester} Semester) to repository catalog.`,
+        });
+
+        res.status(201).json({ course: result.course });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/admin/courses/:code',
+    requireAuth,
+    requireApprovedAccount,
+    requireAdmin,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const adminUser = req.user!;
+        const code = decodeURIComponent(String(req.params.code || ''));
+        const removed = await courseService.deleteCourse(code);
+        if (!removed) {
+          res.status(404).json({ error: `Course ${code} not found.` });
+          return;
+        }
+
+        await auditService.recordEvent({
+          actorId: adminUser.id,
+          actorName: adminUser.fullName,
+          actorRole: adminUser.role,
+          action: 'course_removed',
+          category: 'deletion',
+          targetType: 'course',
+          targetId: removed.code,
+          targetLabel: `${removed.code} — ${removed.title}`,
+          details: `Removed ${removed.code} (${removed.level}L, ${removed.semester} Semester) from repository catalog.`,
+        });
+
+        res.json({ deleted: true, course: removed });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   router.patch(
     '/profile/courses',
@@ -1246,6 +1340,250 @@ export function createApiRouter(): Router {
         }
         const removed = await materialService.unsaveMaterial(user.id, materialId);
         res.json({ removed, materialId });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  /* --------------------- Private File Storage Endpoints ------------------ */
+
+  const ALLOWED_SERVE_MIMES = new Set<string>([
+    'application/pdf',
+    'application/epub+zip',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ]);
+
+  router.post(
+    '/files/validate',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    handleSingleFileUpload,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const courseCode =
+          typeof req.body?.courseCode === 'string'
+            ? req.body.courseCode.trim().toUpperCase()
+            : '';
+        const contentType =
+          typeof req.body?.contentType === 'string' ? req.body.contentType : '';
+
+        if (!VALID_CONTENT_TYPES.has(contentType)) {
+          res.status(400).json({ error: 'Invalid contentType.' });
+          return;
+        }
+
+        const uploadCheck = canUploadToCourse(
+          user,
+          courseCode,
+          contentType as ContentType,
+        );
+        if (!uploadCheck.allowed) {
+          sendUnauthorizedOrForbidden(res, 403, uploadCheck.reason);
+          return;
+        }
+
+        const existingCourse = await courseService.getCourseByCode(courseCode);
+        if (!existingCourse) {
+          res.status(404).json({ error: `Course ${courseCode} is not in the catalog.` });
+          return;
+        }
+
+        const uploadedFile = req.file;
+        if (!uploadedFile) {
+          res.status(400).json({ error: 'Please select a file to upload.' });
+          return;
+        }
+
+        const validation = validateUploadedFile(
+          uploadedFile.originalname,
+          uploadedFile.buffer,
+        );
+        if (!validation.valid || !validation.mimeType || !validation.safeFileName) {
+          res.status(400).json({
+            error: validation.error || 'Invalid file format or size.',
+          });
+          return;
+        }
+
+        res.status(200).json({
+          valid: true,
+          fileName: validation.safeFileName,
+          mimeType: validation.mimeType,
+          fileSizeBytes: uploadedFile.buffer.length,
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/files/upload',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    handleSingleFileUpload,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const courseCode =
+          typeof req.body?.courseCode === 'string'
+            ? req.body.courseCode.trim().toUpperCase()
+            : '';
+        const contentType =
+          typeof req.body?.contentType === 'string' ? req.body.contentType : '';
+
+        if (!VALID_CONTENT_TYPES.has(contentType)) {
+          res.status(400).json({ error: 'Invalid contentType.' });
+          return;
+        }
+
+        const uploadCheck = canUploadToCourse(
+          user,
+          courseCode,
+          contentType as ContentType,
+        );
+        if (!uploadCheck.allowed) {
+          sendUnauthorizedOrForbidden(res, 403, uploadCheck.reason);
+          return;
+        }
+
+        const existingCourse = await courseService.getCourseByCode(courseCode);
+        if (!existingCourse) {
+          res.status(404).json({ error: `Course ${courseCode} is not in the catalog.` });
+          return;
+        }
+
+        const uploadedFile = req.file;
+        if (!uploadedFile) {
+          res.status(400).json({ error: 'Please select a file to upload.' });
+          return;
+        }
+
+        const validation = validateUploadedFile(
+          uploadedFile.originalname,
+          uploadedFile.buffer,
+        );
+        if (!validation.valid || !validation.mimeType || !validation.safeFileName) {
+          res.status(400).json({
+            error: validation.error || 'Invalid file format or size.',
+          });
+          return;
+        }
+
+        const safeExt =
+          path.extname(validation.safeFileName).replace(/[^a-zA-Z0-9.]/g, '') || '.pdf';
+        const safeCourse = courseCode.replace(/[^a-zA-Z0-9]/g, '');
+        const storageKey = `${contentType}/${safeCourse}_${crypto.randomUUID().slice(0, 12)}${safeExt}`;
+
+        const { sizeBytes } = await storageService.savePrivateFile(
+          storageKey,
+          uploadedFile.buffer,
+        );
+
+        res.status(201).json({
+          fileName: validation.safeFileName,
+          mimeType: validation.mimeType,
+          fileSizeBytes: sizeBytes,
+          storageKey,
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    '/files/:mode',
+    requireAuth,
+    requireApprovedAccount,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const mode = req.params.mode === 'download' ? 'download' : 'view';
+        const storageKey =
+          typeof req.query.key === 'string' ? req.query.key.trim() : '';
+        const rawName =
+          typeof req.query.name === 'string' ? req.query.name.trim() : 'document.pdf';
+        const rawMime =
+          typeof req.query.mime === 'string' ? req.query.mime.trim() : 'application/pdf';
+
+        if (!storageKey) {
+          res.status(400).json({ error: 'Missing file key.' });
+          return;
+        }
+
+        const isRestrictedPath =
+          storageKey.startsWith('marking_schemes/') ||
+          storageKey.startsWith('results/');
+
+        if (user.role === 'student' && isRestrictedPath) {
+          sendUnauthorizedOrForbidden(
+            res,
+            403,
+            'Students cannot access marking schemes or results.',
+          );
+          return;
+        }
+
+        if (user.role === 'admin' && mode === 'download' && isRestrictedPath) {
+          sendUnauthorizedOrForbidden(
+            res,
+            403,
+            'Marking schemes and results are view-only for administrators.',
+          );
+          return;
+        }
+
+        const filePath = await storageService.readPrivateFilePath(storageKey);
+        const safeMime = ALLOWED_SERVE_MIMES.has(rawMime)
+          ? rawMime
+          : 'application/octet-stream';
+        const safeName = path.basename(rawName).replace(/["\r\n]/g, '') || 'document.pdf';
+
+        res.setHeader('Content-Type', safeMime);
+        res.setHeader(
+          'Content-Disposition',
+          `${mode === 'download' ? 'attachment' : 'inline'}; filename="${safeName}"`,
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        fs.createReadStream(filePath).pipe(res);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/files',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        if (user.role !== 'lecturer' && user.role !== 'admin') {
+          sendUnauthorizedOrForbidden(
+            res,
+            403,
+            'Only lecturers or administrators can remove stored files.',
+          );
+          return;
+        }
+        const storageKey =
+          typeof req.query.key === 'string' ? req.query.key.trim() : '';
+        if (!storageKey) {
+          res.status(400).json({ error: 'Missing file key.' });
+          return;
+        }
+        await storageService.deletePrivateFile(storageKey);
+        res.json({ deleted: true });
       } catch (err) {
         next(err);
       }

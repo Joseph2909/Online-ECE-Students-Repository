@@ -1,3 +1,4 @@
+import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
 import {
   clearChildren,
@@ -6,6 +7,13 @@ import {
   roleLabel,
 } from './dom.js';
 import { initAppShell, openPreviewModal } from './shell.js';
+import {
+  loadCourses,
+  loadSavedMaterials,
+  removeSavedBookmark,
+  triggerMaterialDownload,
+  updateLecturerCourses,
+} from './supabaseDb.js';
 
 function renderProfileIdentity(user, capabilities) {
   const kvGrid = document.getElementById('profile-kv-grid');
@@ -61,8 +69,19 @@ async function renderRoleScopeSection(user) {
         'Lecture notes and approved past questions bookmarked to your student account.';
     }
 
-    const res = await apiRequest('/api/saved');
-    const saved = res.data?.saved || [];
+    let saved = [];
+    try {
+      saved = await loadSavedMaterials(user);
+    } catch (err) {
+      container.appendChild(
+        el('div', {
+          className: 'notice notice-error',
+          text: err instanceof Error ? err.message : 'Could not load saved materials.',
+        }),
+      );
+      return;
+    }
+
     if (saved.length === 0) {
       container.appendChild(
         el('div', {
@@ -72,6 +91,12 @@ async function renderRoleScopeSection(user) {
       );
       return;
     }
+
+    const downloadFeedback = el('div', {
+      className: 'notice notice-error',
+      hidden: true,
+      style: 'margin-bottom: 12px;',
+    });
 
     const tableWrap = el('div', { className: 'table-wrap' });
     const table = el('table', { className: 'data-table' }, [
@@ -99,19 +124,22 @@ async function renderRoleScopeSection(user) {
                   text: 'View',
                   onClick: () => openPreviewModal(item),
                 }),
-                el('a', {
-                  href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+                el('button', {
+                  type: 'button',
                   className: 'btn btn-sm',
                   text: 'Download',
+                  onClick: (event) =>
+                    triggerMaterialDownload(item, event.currentTarget, (msg) => {
+                      downloadFeedback.hidden = false;
+                      downloadFeedback.textContent = msg;
+                    }),
                 }),
                 el('button', {
                   type: 'button',
                   className: 'btn btn-sm',
                   text: 'Remove',
                   onClick: async () => {
-                    await apiRequest(`/api/saved/${encodeURIComponent(item.id)}`, {
-                      method: 'DELETE',
-                    });
+                    await removeSavedBookmark(item.id);
                     await renderRoleScopeSection(user);
                   },
                 }),
@@ -122,6 +150,7 @@ async function renderRoleScopeSection(user) {
       ),
     ]);
     tableWrap.appendChild(table);
+    container.appendChild(downloadFeedback);
     container.appendChild(tableWrap);
     return;
   }
@@ -133,8 +162,7 @@ async function renderRoleScopeSection(user) {
         'Select the ECE courses you teach. Uploads, edits, marking schemes, results, and past question approvals are enforced within these courses.';
     }
 
-    const res = await apiRequest('/api/courses');
-    const allCourses = res.data?.courses || [];
+    const allCourses = await loadCourses(user);
     const selectedCodes = new Set(user.assignedCourses || []);
 
     const feedbackBox = el('div', {
@@ -213,31 +241,37 @@ async function renderRoleScopeSection(user) {
       saveBtn.textContent = 'Saving...';
 
       try {
-        const patchRes = await apiRequest('/api/profile/courses', {
-          method: 'PATCH',
-          body: { assignedCourses: Array.from(selectedCodes) },
-        });
-        if (!patchRes.ok || !patchRes.data?.user) {
-          feedbackBox.hidden = false;
-          feedbackBox.className = 'notice notice-error';
-          feedbackBox.textContent =
-            patchRes.data?.error || 'Could not update your taught courses.';
-          return;
-        }
+        const result = await updateLecturerCourses(Array.from(selectedCodes));
+        const updatedCourses =
+          result.user?.assignedCourses ||
+          result.profile?.assigned_courses ||
+          Array.from(selectedCodes);
 
-        const updatedUser = patchRes.data.user;
-        user.assignedCourses = updatedUser.assignedCourses;
-        renderProfileIdentity(updatedUser, patchRes.data.capabilities);
+        user.assignedCourses = updatedCourses;
+        const updatedUser = result.user || user;
+        renderProfileIdentity(
+          updatedUser,
+          result.capabilities || {
+            summary: `Lecturer assigned to ${updatedCourses.join(', ') || 'no courses'}.`,
+          },
+        );
         const sidebarMeta = document.querySelector('.sidebar-user-meta');
         if (sidebarMeta) {
-          sidebarMeta.textContent = `${roleLabel(updatedUser.role)} · ${updatedUser.assignedCourses.length} Courses`;
+          sidebarMeta.textContent = `${roleLabel(updatedUser.role)} · ${updatedCourses.length} Courses`;
         }
         feedbackBox.hidden = false;
         feedbackBox.className = 'notice notice-ok';
         feedbackBox.textContent =
-          updatedUser.assignedCourses.length > 0
-            ? `Saved ${updatedUser.assignedCourses.length} taught course(s): ${updatedUser.assignedCourses.join(', ')}.`
+          updatedCourses.length > 0
+            ? `Saved ${updatedCourses.length} taught course(s): ${updatedCourses.join(', ')}.`
             : 'Saved. You currently have 0 ECE courses selected.';
+      } catch (err) {
+        feedbackBox.hidden = false;
+        feedbackBox.className = 'notice notice-error';
+        feedbackBox.textContent =
+          err instanceof Error
+            ? err.message
+            : 'Could not update your taught courses.';
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = 'Save Courses Taught';
@@ -280,8 +314,11 @@ async function initProfilePage() {
 
   const signoutBtn = document.getElementById('profile-signout-btn');
   signoutBtn?.addEventListener('click', async () => {
-    await apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
-    window.location.href = '/login.html';
+    await Promise.all([
+      supabase.auth.signOut(),
+      apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }),
+    ]);
+    window.location.href = '/login';
   });
 }
 

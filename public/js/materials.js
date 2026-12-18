@@ -13,22 +13,26 @@ import {
   validateFileBeforeUpload,
 } from './materialModals.js';
 import { initAppShell, openPreviewModal } from './shell.js';
+import {
+  createMaterial,
+  loadCourses,
+  loadMaterials as fetchSupabaseMaterials,
+  removeSavedBookmark,
+  saveMaterialBookmark,
+  triggerMaterialDownload,
+  updateMaterial,
+} from './supabaseDb.js';
 
 let currentSession = null;
 let cachedCourses = [];
 
-function buildQueryParams() {
-  const params = new URLSearchParams();
-  const search = document.getElementById('filter-search')?.value.trim();
-  const level = document.getElementById('filter-level')?.value;
-  const semester = document.getElementById('filter-semester')?.value;
-  const contentType = document.getElementById('filter-type')?.value;
-
-  if (search) params.set('search', search);
-  if (level) params.set('level', level);
-  if (semester) params.set('semester', semester);
-  if (contentType) params.set('contentType', contentType);
-  return params.toString();
+function buildFilterParams() {
+  return {
+    search: document.getElementById('filter-search')?.value.trim() || '',
+    level: document.getElementById('filter-level')?.value || '',
+    semester: document.getElementById('filter-semester')?.value || '',
+    contentType: document.getElementById('filter-type')?.value || '',
+  };
 }
 
 function showUploadFeedback(message, isError = false) {
@@ -88,10 +92,14 @@ function renderMaterialsTable(materials) {
 
     if (item.canDownload !== false) {
       actionButtons.push(
-        el('a', {
-          href: `/api/materials/${encodeURIComponent(item.id)}/download`,
+        el('button', {
+          type: 'button',
           className: 'btn btn-sm',
           text: 'Download',
+          onClick: (event) =>
+            triggerMaterialDownload(item, event.currentTarget, (msg) =>
+              showMaterialsFeedback(msg, true),
+            ),
         }),
       );
     }
@@ -106,20 +114,18 @@ function renderMaterialsTable(materials) {
           ? 'Saved to Dashboard (click to remove)'
           : 'Save this file to your Dashboard',
         onClick: async () => {
-          const method = item.isSaved ? 'DELETE' : 'POST';
-          const res = await apiRequest(`/api/saved/${encodeURIComponent(item.id)}`, {
-            method,
-          });
-          if (res.ok) {
-            showMaterialsFeedback(
-              item.isSaved
-                ? `Removed "${item.title}" from your Dashboard.`
-                : `Saved "${item.title}" to your Dashboard.`,
-            );
+          try {
+            if (item.isSaved) {
+              await removeSavedBookmark(item.id);
+              showMaterialsFeedback(`Removed "${item.title}" from your Dashboard.`);
+            } else {
+              await saveMaterialBookmark(item.id);
+              showMaterialsFeedback(`Saved "${item.title}" to your Dashboard.`);
+            }
             await loadMaterials();
-          } else {
+          } catch (err) {
             showMaterialsFeedback(
-              res.data?.error || 'Could not update saved materials.',
+              err instanceof Error ? err.message : 'Could not update saved materials.',
               true,
             );
           }
@@ -154,13 +160,19 @@ function renderMaterialsTable(materials) {
             className: 'btn btn-sm btn-primary',
             text: 'Approve',
             onClick: async () => {
-              const res = await apiRequest(`/api/materials/${encodeURIComponent(item.id)}`, {
-                method: 'PATCH',
-                body: { approvalStatus: 'approved' },
-              });
-              if (res.ok) {
+              try {
+                await updateMaterial(
+                  item.id,
+                  { approvalStatus: 'approved' },
+                  currentSession.user,
+                );
                 showMaterialsFeedback(`Approved "${item.title}" (${item.courseCode}).`);
                 await loadMaterials();
+              } catch (err) {
+                showMaterialsFeedback(
+                  err instanceof Error ? err.message : 'Could not approve material.',
+                  true,
+                );
               }
             },
           }),
@@ -175,17 +187,25 @@ function renderMaterialsTable(materials) {
             text: item.isHidden ? 'Unhide' : 'Hide',
             onClick: async () => {
               const nextHidden = !item.isHidden;
-              const res = await apiRequest(`/api/materials/${encodeURIComponent(item.id)}`, {
-                method: 'PATCH',
-                body: { isHidden: nextHidden },
-              });
-              if (res.ok) {
+              try {
+                await updateMaterial(
+                  item.id,
+                  { isHidden: nextHidden },
+                  currentSession.user,
+                );
                 showMaterialsFeedback(
                   nextHidden
                     ? `Hidden "${item.title}" from student view.`
                     : `Restored "${item.title}" visibility for students.`,
                 );
                 await loadMaterials();
+              } catch (err) {
+                showMaterialsFeedback(
+                  err instanceof Error
+                    ? err.message
+                    : 'Could not update visibility.',
+                  true,
+                );
               }
             },
           }),
@@ -198,10 +218,14 @@ function renderMaterialsTable(materials) {
           className: 'btn btn-sm btn-danger',
           text: 'Delete',
           onClick: () =>
-            openDeleteConfirmModal(item, async () => {
-              showMaterialsFeedback(`Deleted "${item.title}" (${item.courseCode}).`);
-              await loadMaterials();
-            }),
+            openDeleteConfirmModal(
+              item,
+              async () => {
+                showMaterialsFeedback(`Deleted "${item.title}" (${item.courseCode}).`);
+                await loadMaterials();
+              },
+              currentSession?.user,
+            ),
         }),
       );
     } else if (currentSession?.user?.role === 'admin') {
@@ -253,11 +277,18 @@ function renderMaterialsTable(materials) {
 }
 
 async function loadMaterials() {
-  const qs = buildQueryParams();
-  const url = qs ? `/api/materials?${qs}` : '/api/materials';
-  const res = await apiRequest(url);
-  if (res.ok && res.data) {
-    renderMaterialsTable(res.data.materials || []);
+  try {
+    const result = await fetchSupabaseMaterials(
+      buildFilterParams(),
+      currentSession?.user,
+    );
+    renderMaterialsTable(result.materials || []);
+  } catch (err) {
+    renderMaterialsTable([]);
+    showMaterialsFeedback(
+      err instanceof Error ? err.message : 'Could not load materials from Supabase.',
+      true,
+    );
   }
 }
 
@@ -290,8 +321,7 @@ async function initUploadSection(user) {
         : 'Admins may upload Lecture Notes & Slides or Past Questions across all ECE courses. Marking schemes and results remain lecturer-owned and view-only audit for Admin.';
   }
 
-  const coursesRes = await apiRequest('/api/courses');
-  cachedCourses = coursesRes.data?.courses || [];
+  cachedCourses = await loadCourses(user);
   const uploadableCourses =
     user.role === 'lecturer'
       ? cachedCourses.filter((c) => c.isAssignedToUser)
@@ -360,35 +390,29 @@ async function initUploadSection(user) {
       return;
     }
 
-    const formData = new FormData();
-    formData.append('title', titleInput?.value.trim() || '');
-    formData.append('courseCode', courseSelect?.value || '');
-    formData.append('level', levelSelect?.value || '300');
-    formData.append('contentType', typeSelect?.value || '');
-    formData.append('semester', semesterSelect?.value || 'First');
-    formData.append('session', sessionInput?.value.trim() || '2025/2026');
-    formData.append('file', file);
-
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.textContent = 'Uploading...';
     }
 
     try {
-      const res = await apiRequest('/api/materials', {
-        method: 'POST',
-        body: formData,
-      });
+      const selectedCourse = uploadableCourses.find(
+        (c) => c.code === courseSelect?.value,
+      );
+      const uploaded = await createMaterial(
+        {
+          title: titleInput?.value.trim() || '',
+          courseCode: courseSelect?.value || '',
+          courseTitle: selectedCourse?.title || courseSelect?.value || '',
+          level: Number(levelSelect?.value || 300),
+          semester: semesterSelect?.value || 'First',
+          session: sessionInput?.value.trim() || '2025/2026',
+          contentType: typeSelect?.value || '',
+          file,
+        },
+        user,
+      );
 
-      if (!res.ok) {
-        showUploadFeedback(
-          res.data?.error || 'Upload failed. Check course assignment, file signature, and size.',
-          true,
-        );
-        return;
-      }
-
-      const uploaded = res.data?.material;
       showUploadFeedback(
         `Uploaded "${uploaded.title}" to ${uploaded.courseCode} (${approvalLabel(uploaded.approvalStatus)}).`,
         false,
@@ -396,6 +420,13 @@ async function initUploadSection(user) {
       if (titleInput) titleInput.value = '';
       if (fileInput) fileInput.value = '';
       await loadMaterials();
+    } catch (err) {
+      showUploadFeedback(
+        err instanceof Error
+          ? err.message
+          : 'Upload failed. Check course assignment, file signature, and size.',
+        true,
+      );
     } finally {
       if (submitBtn) {
         submitBtn.disabled = uploadableCourses.length === 0;
