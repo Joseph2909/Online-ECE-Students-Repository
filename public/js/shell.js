@@ -1,3 +1,4 @@
+import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
 import {
   clearChildren,
@@ -107,10 +108,27 @@ export function closePreviewModal() {
 }
 
 export async function initAppShell({ activeNav, breadcrumbText }) {
-  const meResult = await apiRequest('/api/auth/me');
-  if (!meResult.ok || !meResult.data?.user) {
-    window.location.href = '/login.html';
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session?.access_token) {
+    window.location.href = '/login';
     return null;
+  }
+
+  let meResult = await apiRequest('/api/auth/me', { skipAuthRedirect: true });
+  if (!meResult.ok || !meResult.data?.user) {
+    const syncResult = await apiRequest('/api/auth/supabase-session', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      body: { accessToken: session.access_token },
+    });
+    if (!syncResult.ok || !syncResult.data?.user) {
+      window.location.href = '/login';
+      return null;
+    }
+    meResult = syncResult;
   }
 
   const { user, capabilities } = meResult.data;
@@ -170,8 +188,11 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
           : `${roleLabel(user.role)} · Department Audit`;
 
     const handleLogout = async () => {
-      await apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
-      window.location.href = '/login.html';
+      await Promise.all([
+        supabase.auth.signOut(),
+        apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }),
+      ]);
+      window.location.href = '/login';
     };
 
     const footer = el('div', { className: 'sidebar-footer' }, [
@@ -204,8 +225,11 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
 
   if (topbarSignout) {
     topbarSignout.addEventListener('click', async () => {
-      await apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
-      window.location.href = '/login.html';
+      await Promise.all([
+        supabase.auth.signOut(),
+        apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }),
+      ]);
+      window.location.href = '/login';
     });
   }
 

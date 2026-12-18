@@ -146,43 +146,31 @@ formSignIn?.addEventListener('submit', async (event) => {
       password,
     });
 
-    if (!error && data?.session?.access_token) {
-      const sessionRes = await exchangeSupabaseSession(data.session, {
-        role: signInRole,
-      });
-      if (!sessionRes.ok) {
-        showFormError(
-          signInErrorEl,
-          sessionRes.data?.error || 'Could not establish application session.',
-        );
-        return;
-      }
-      window.location.href = '/';
+    if (error) {
+      showFormError(signInErrorEl, error.message || 'Sign in failed.');
       return;
     }
 
-    const supaMsg = error?.message || 'Sign in failed.';
-    if (supaMsg.toLowerCase().includes('email not confirmed')) {
+    if (!data?.session?.access_token) {
       showFormError(
         signInErrorEl,
-        'Your email is not confirmed yet. Open the confirmation link sent to your inbox, or turn off "Confirm email" in Supabase Auth > Providers > Email.',
+        'No active session was created. Confirm your email before logging in.',
       );
       return;
     }
 
-    // Fallback for server-configured Admin or seeded repository accounts
-    const localRes = await apiRequest('/api/auth/login', {
-      method: 'POST',
-      skipAuthRedirect: true,
-      body: { email, password, role: signInRole },
+    const sessionRes = await exchangeSupabaseSession(data.session, {
+      role: signInRole,
     });
-
-    if (localRes.ok && localRes.data?.user) {
-      window.location.href = '/';
+    if (!sessionRes.ok) {
+      showFormError(
+        signInErrorEl,
+        sessionRes.data?.error || 'Could not establish application session.',
+      );
       return;
     }
 
-    showFormError(signInErrorEl, supaMsg);
+    window.location.href = '/';
   } catch (err) {
     showFormError(
       signInErrorEl,
@@ -231,30 +219,15 @@ formRegister?.addEventListener('submit', async (event) => {
       return;
     }
 
-    if (data?.session?.access_token) {
-      const sessionRes = await exchangeSupabaseSession(data.session, {
-        role: signUpRole,
-        fullName,
-        identifier,
-        level: signUpRole === 'student' ? level : null,
-        assignedCourses,
-      });
-      if (!sessionRes.ok) {
-        showFormError(
-          signUpErrorEl,
-          sessionRes.data?.error || 'Could not establish application session.',
-        );
-        return;
-      }
-      window.location.href = '/';
-      return;
+    if (data?.session) {
+      await supabase.auth.signOut();
     }
 
-    showFormError(
-      signUpErrorEl,
-      'Account created! Please check your email inbox to confirm your address before signing in (or turn off "Confirm email" in Supabase Auth settings).',
-      true,
-    );
+    const params = new URLSearchParams({
+      registered: '1',
+      email,
+    });
+    window.location.href = `/login?${params.toString()}`;
   } catch (err) {
     showFormError(
       signUpErrorEl,
@@ -335,13 +308,47 @@ async function loadDemoAccounts() {
   }
 }
 
+function applyPostSignupState() {
+  const params = new URLSearchParams(window.location.search);
+  const prefilledEmail = params.get('email')?.trim() || '';
+  const isRegistered = params.get('registered') === '1';
+
+  if (prefilledEmail || isRegistered) {
+    setAuthTab('signin');
+  }
+
+  const loginEmailInput = document.getElementById('login-email');
+  if (loginEmailInput && prefilledEmail) {
+    loginEmailInput.value = prefilledEmail;
+  }
+
+  if (isRegistered) {
+    showFeedback(
+      'Your account has been created. Please check your email and verify your address before logging in.',
+      false,
+    );
+    document.getElementById('login-password')?.focus();
+  }
+}
+
 async function checkExistingSession() {
-  const me = await apiRequest('/api/auth/me', { skipAuthRedirect: true });
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.access_token) {
+    return;
+  }
+
+  let me = await apiRequest('/api/auth/me', { skipAuthRedirect: true });
+  if (!me.ok || !me.data?.user) {
+    me = await exchangeSupabaseSession(session);
+  }
   if (me.ok && me.data?.user) {
     redirectAfterAuth(me.data.user);
   }
 }
 
+applyPostSignupState();
 checkExistingSession();
 loadCourseCatalog();
 loadDemoAccounts();

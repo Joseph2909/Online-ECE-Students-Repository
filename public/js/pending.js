@@ -1,3 +1,4 @@
+import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
 import { clearChildren, el } from './dom.js';
 
@@ -8,9 +9,26 @@ const refreshBtn = document.getElementById('status-refresh-btn');
 const signoutBtn = document.getElementById('status-signout-btn');
 
 async function loadAccountStatus() {
-  const res = await apiRequest('/api/auth/me');
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session?.access_token) {
+    window.location.href = '/login';
+    return;
+  }
+
+  let res = await apiRequest('/api/auth/me', { skipAuthRedirect: true });
   if (!res.ok || !res.data?.user) {
-    window.location.href = '/login.html';
+    res = await apiRequest('/api/auth/supabase-session', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      body: { accessToken: session.access_token },
+    });
+  }
+
+  if (!res.ok || !res.data?.user) {
+    window.location.href = '/login';
     return;
   }
 
@@ -71,8 +89,11 @@ async function loadAccountStatus() {
 
 refreshBtn?.addEventListener('click', loadAccountStatus);
 signoutBtn?.addEventListener('click', async () => {
-  await apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
-  window.location.href = '/login.html';
+  await Promise.all([
+    supabase.auth.signOut(),
+    apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }),
+  ]);
+  window.location.href = '/login';
 });
 
 loadAccountStatus();

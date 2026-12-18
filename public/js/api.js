@@ -20,7 +20,7 @@ export async function apiRequest(url, options = {}) {
   });
 
   if (response.status === 401 && !skipAuthRedirect) {
-    window.location.href = '/login.html';
+    window.location.href = '/login';
     throw new Error('Authentication required');
   }
 
