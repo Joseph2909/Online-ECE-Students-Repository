@@ -208,3 +208,13 @@ create policy "Users can delete own saved materials"
   on public.saved_materials for delete
   to authenticated
   using (auth.uid() = user_id);
+
+-- ----------------------------------------------------------------------------
+-- 5. Table & Schema Grants for Authenticated Users (required alongside RLS)
+-- ----------------------------------------------------------------------------
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.profiles to authenticated;
+grant select on table public.courses to authenticated;
+grant select, insert, update, delete on table public.materials to authenticated;
+grant select, insert, update, delete on table public.saved_materials to authenticated;
+
