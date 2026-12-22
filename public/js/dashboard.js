@@ -1494,7 +1494,7 @@ async function openLecturerUploadsModal(lecturer) {
   const loadModalUploads = async () => {
     try {
       const res = await fetchSupabaseMaterials(
-        { uploaderId: lecturer.id },
+        { uploaderId: lecturer.id, uploaderName: lecturer.fullName },
         activeSession?.user,
       );
       renderUploads(res.materials || []);

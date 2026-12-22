@@ -178,10 +178,39 @@ export async function adminDeleteCourse(code) {
   return res.data?.course || null;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function loadMaterials(filters = {}, user = null) {
   const authUser = await getAuthenticatedSupabaseUser();
   const role = user?.role || 'student';
   const currentUser = { ...user, authUserId: authUser.id };
+
+  const hasUploaderId =
+    typeof filters.uploaderId === 'string' && filters.uploaderId.trim().length > 0;
+  const uploaderIdTrimmed = hasUploaderId ? filters.uploaderId.trim() : '';
+  const uploaderIdIsUuid = hasUploaderId && UUID_REGEX.test(uploaderIdTrimmed);
+  const uploaderNameFilter =
+    typeof filters.uploaderName === 'string' && filters.uploaderName.trim().length > 0
+      ? filters.uploaderName.trim().toLowerCase()
+      : '';
+
+  if (hasUploaderId && !uploaderIdIsUuid && !uploaderNameFilter) {
+    return {
+      materials: [],
+      counts: {
+        totalAccessible: 0,
+        filteredCount: 0,
+        myUploadsCount: 0,
+        pendingPastQuestionsCount: 0,
+        lectureNotes: 0,
+        pastQuestions: 0,
+        markingSchemes: 0,
+        results: 0,
+        savedCount: 0,
+      },
+    };
+  }
 
   let savedIds = new Set();
   if (role === 'student') {
@@ -202,8 +231,8 @@ export async function loadMaterials(filters = {}, user = null) {
   if (filters.scope === 'mine') {
     query = query.eq('user_id', authUser.id);
   }
-  if (filters.uploaderId) {
-    query = query.eq('user_id', filters.uploaderId);
+  if (uploaderIdIsUuid) {
+    query = query.eq('user_id', uploaderIdTrimmed);
   }
   if (role === 'student') {
     query = query
@@ -230,6 +259,12 @@ export async function loadMaterials(filters = {}, user = null) {
   }
 
   let items = (data || []).map((row) => mapMaterialRow(row, currentUser, savedIds));
+
+  if (hasUploaderId && !uploaderIdIsUuid && uploaderNameFilter) {
+    items = items.filter(
+      (item) => String(item.uploaderName || '').trim().toLowerCase() === uploaderNameFilter,
+    );
+  }
 
   if (filters.search) {
     const needle = filters.search.trim().toLowerCase();
