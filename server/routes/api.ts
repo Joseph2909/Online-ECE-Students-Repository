@@ -263,6 +263,12 @@ export function createApiRouter(): Router {
           : typeof req.body?.identifier === 'string'
             ? req.body.identifier
             : undefined;
+      const department =
+        typeof meta.department === 'string'
+          ? meta.department
+          : typeof req.body?.department === 'string'
+            ? req.body.department
+            : undefined;
       const rawLevel = Number(meta.level ?? req.body?.level);
       const level = VALID_LEVELS.has(rawLevel) ? (rawLevel as Level) : 300;
       const assignedCourses = Array.isArray(meta.assigned_courses)
@@ -276,6 +282,7 @@ export function createApiRouter(): Router {
         fullName,
         role,
         identifier,
+        department,
         level,
         assignedCourses,
       });
@@ -336,12 +343,18 @@ export function createApiRouter(): Router {
         return;
       }
 
+      const department =
+        typeof req.body?.department === 'string'
+          ? req.body.department.trim()
+          : undefined;
+
       const result = await authService.registerAccount({
         role: rawRole,
         fullName,
         email,
         password,
         identifier,
+        department,
         level: rawRole === 'student' ? (rawLevel as Level) : null,
         assignedCourses: rawRole === 'lecturer' ? assignedCourses : [],
       });

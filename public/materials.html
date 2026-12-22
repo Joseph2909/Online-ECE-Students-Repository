@@ -17,6 +17,14 @@
       content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
     />
     <meta property="og:type" content="website" />
+    <script>
+      try {
+        const t =
+          localStorage.getItem('iuo_ece_theme') ||
+          (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', t);
+      } catch {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -71,6 +79,14 @@
 
           <div class="topbar-right">
             <span id="topbar-role" class="topbar-role-label"></span>
+            <button
+              type="button"
+              class="theme-toggle-btn"
+              data-theme-toggle
+              aria-label="Switch theme"
+            >
+              Dark
+            </button>
             <button id="topbar-signout" type="button" class="btn btn-sm">
               Sign Out
             </button>
@@ -80,15 +96,17 @@
         <main class="content-container">
           <div class="page-header">
             <div>
-              <h1 class="page-title">Academic Materials Directory</h1>
+              <h1 class="page-title">Academic Materials</h1>
               <p class="page-subtitle">
-                Sample repository catalog across 100L–500L ECE courses. Files are served exclusively through authenticated API routes from private storage.
+                Browse lecture notes, slides, and approved past questions across 100L–500L courses.
               </p>
             </div>
             <a id="materials-upload-cta" href="#upload-section" class="btn btn-primary" hidden>
               Upload Material
             </a>
           </div>
+
+          <div id="materials-guide-tip" class="guide-tip" hidden></div>
 
           <section id="upload-section" class="surface" hidden aria-labelledby="upload-title">
             <div class="surface-header">
@@ -172,7 +190,7 @@
 
               <div class="action-row">
                 <button id="upload-submit-btn" type="submit" class="btn btn-primary">
-                  Upload File to Private Storage
+                  Upload Material
                 </button>
               </div>
             </form>
@@ -264,27 +282,6 @@
                 </tbody>
               </table>
             </div>
-          </section>
-
-          <section
-            id="probes-section"
-            class="surface"
-            hidden
-            aria-labelledby="probes-title"
-          >
-            <div class="surface-header">
-              <div>
-                <h2 id="probes-title" class="section-title">
-                  Live Server Permission Verification
-                </h2>
-                <p class="section-caption">
-                  Send real requests to protected endpoints to verify how the server middleware enforces role, approval, and course-ownership boundaries.
-                </p>
-              </div>
-            </div>
-
-            <div id="permission-probes-list" class="probe-list"></div>
-            <pre id="probe-output" class="probe-result" hidden></pre>
           </section>
         </main>
       </div>

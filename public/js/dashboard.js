@@ -24,6 +24,7 @@ import {
   triggerMaterialDownload,
   updateMaterial,
 } from './supabaseDb.js';
+import { renderGuideTip } from './theme.js';
 
 const STUDENT_VIEW_KEY = 'iuo_ece_student_view_mode';
 
@@ -397,19 +398,19 @@ function renderPermissionMatrix(activeRole) {
     },
     {
       contentType: 'Past Questions (Pending / Rejected)',
-      student: { text: 'Blocked (403 Forbidden)', cls: 'state-danger' },
+      student: { text: 'Not visible until approved', cls: 'state-danger' },
       lecturer: { text: 'Upload, Approve & Manage Own', cls: 'state-warn' },
       admin: { text: 'Moderate & Approve', cls: 'state-ok' },
     },
     {
       contentType: 'Marking Schemes',
-      student: { text: 'No Access (403 Forbidden)', cls: 'state-danger' },
+      student: { text: 'No access', cls: 'state-danger' },
       lecturer: { text: 'Upload & Manage (Own Courses Only)', cls: 'state-ok' },
       admin: { text: 'View-Only Audit (No Edits)', cls: 'state-warn' },
     },
     {
       contentType: 'Results',
-      student: { text: 'No Access (403 Forbidden)', cls: 'state-danger' },
+      student: { text: 'No access', cls: 'state-danger' },
       lecturer: { text: 'Upload & Manage (Own Courses Only)', cls: 'state-ok' },
       admin: { text: 'View-Only Audit (No Edits)', cls: 'state-warn' },
     },
@@ -952,11 +953,13 @@ async function initDashboard() {
   const titleEl = document.getElementById('dashboard-heading');
   const subtitleEl = document.getElementById('dashboard-subheading');
   const scopeNoticeEl = document.getElementById('role-scope-notice');
+  const guideTipEl = document.getElementById('dashboard-guide-tip');
+  const firstName = String(user.fullName || '').trim().split(/\s+/)[0] || 'there';
 
   if (titleEl) {
     titleEl.textContent =
       user.role === 'student'
-        ? 'Student Dashboard'
+        ? `Welcome back, ${firstName}`
         : user.role === 'lecturer'
           ? 'Lecturer Dashboard'
           : 'Administrator Dashboard';
@@ -964,16 +967,32 @@ async function initDashboard() {
   if (subtitleEl) {
     subtitleEl.textContent =
       user.role === 'student'
-        ? 'Access your saved lecture notes and approved past questions in grid or list view, or browse repository courses.'
+        ? 'Find your saved study notes here, or open Materials to discover lecture slides and past questions.'
         : user.role === 'lecturer'
-          ? 'Upload and manage materials for your taught ECE courses, review pending past questions, and inspect repository permissions.'
-          : 'Approve lecturer registrations, inspect lecturer uploads, manage lecture notes and past questions, audit marking schemes and results view-only, and monitor repository activity.';
+          ? 'Upload course materials, review pending past questions, and manage the courses you teach.'
+          : 'Approve lecturers, manage department courses, moderate uploads, and review activity logs.';
   }
   if (scopeNoticeEl) {
-    scopeNoticeEl.textContent =
-      user.role === 'student'
-        ? capabilities.summary
-        : `Active Policy (${roleLabel(user.role)}): ${capabilities.summary}`;
+    scopeNoticeEl.hidden = true;
+  }
+  if (user.role === 'student') {
+    renderGuideTip(
+      guideTipEl,
+      'dashboard-student',
+      'Start in Materials on the left menu to find notes and past questions. Click Save to Dashboard on any item to pin it here, and check your department details in Profile.',
+    );
+  } else if (user.role === 'lecturer') {
+    renderGuideTip(
+      guideTipEl,
+      'dashboard-lecturer',
+      'First select the courses you teach in Profile. Then click Upload Material above to add lecture notes, past questions, marking schemes, or results.',
+    );
+  } else {
+    renderGuideTip(
+      guideTipEl,
+      'dashboard-admin',
+      'Approve pending lecturers below, update the course catalog under Manage Department Courses, and review recent uploads or the Activity Log.',
+    );
   }
 
   const uploadBtn = document.getElementById('dashboard-upload-btn');

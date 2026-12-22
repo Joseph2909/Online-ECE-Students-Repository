@@ -1,9 +1,11 @@
 :root {
-  /* 60-30-10 Minimalist Monochrome & Engineering Cobalt Blue */
+  /* Light Theme — Default (Lecturers & Admins: crisp monochrome & cobalt) */
+  color-scheme: light;
   --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
   --bg-subtle: #f1f5f9;
   --bg-hover: #f8fafc;
+  --overlay-bg: rgba(15, 23, 42, 0.45);
 
   --border-hairline: #e2e8f0;
   --border-strong: #cbd5e1;
@@ -17,12 +19,41 @@
   --accent-hover: #1e40af;
   --accent-subtle: #eff6ff;
   --accent-border: #bfdbfe;
+  --accent-text: #1e40af;
+
+  --brand-bg: #0f172a;
+  --brand-fg: #ffffff;
 
   --status-ok: #15803d;
+  --status-ok-bg: #f0fdf4;
+  --status-ok-border: #bbf7d0;
   --status-warn: #b45309;
   --status-danger: #b91c1c;
   --status-danger-bg: #fef2f2;
-  --status-ok-bg: #f0fdf4;
+  --status-danger-border: #fecaca;
+
+  --tip-bg: #eff6ff;
+  --tip-border: #bfdbfe;
+  --tip-label: #1d4ed8;
+  --tip-text: #1e293b;
+
+  /* KPI surface tokens (neutral by default; colorful for students) */
+  --kpi-1-bg: var(--bg-surface);
+  --kpi-1-border: var(--border-hairline);
+  --kpi-1-label: var(--text-muted);
+  --kpi-2-bg: var(--bg-surface);
+  --kpi-2-border: var(--border-hairline);
+  --kpi-2-label: var(--text-muted);
+  --kpi-3-bg: var(--bg-surface);
+  --kpi-3-border: var(--border-hairline);
+  --kpi-3-label: var(--text-muted);
+  --kpi-4-bg: var(--bg-surface);
+  --kpi-4-border: var(--border-hairline);
+  --kpi-4-label: var(--text-muted);
+
+  --card-accent-bg: var(--bg-surface);
+  --card-kicker-1: #1d4ed8;
+  --card-kicker-2: #0f766e;
 
   --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -45,6 +76,144 @@
   --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Dark Theme — Default (Lecturers & Admins) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-canvas: #0b1120;
+  --bg-surface: #111827;
+  --bg-subtle: #1e293b;
+  --bg-hover: #172033;
+  --overlay-bg: rgba(2, 6, 23, 0.72);
+
+  --border-hairline: #1f2937;
+  --border-strong: #334155;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-on-accent: #0b1120;
+
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-subtle: rgba(59, 130, 246, 0.16);
+  --accent-border: rgba(96, 165, 250, 0.35);
+  --accent-text: #bfdbfe;
+
+  --brand-bg: #2563eb;
+  --brand-fg: #ffffff;
+
+  --status-ok: #4ade80;
+  --status-ok-bg: rgba(22, 163, 74, 0.16);
+  --status-ok-border: rgba(74, 222, 128, 0.35);
+  --status-warn: #fbbf24;
+  --status-danger: #f87171;
+  --status-danger-bg: rgba(220, 38, 38, 0.16);
+  --status-danger-border: rgba(248, 113, 113, 0.38);
+
+  --tip-bg: rgba(59, 130, 246, 0.14);
+  --tip-border: rgba(96, 165, 250, 0.34);
+  --tip-label: #93c5fd;
+  --tip-text: #e2e8f0;
+
+  --card-kicker-1: #93c5fd;
+  --card-kicker-2: #5eead4;
+}
+
+/* Student Theme — Light Mode (friendly, colorful, easy on the eyes, zero gradients) */
+:root[data-role='student'] {
+  --bg-canvas: #f4f7fb;
+  --bg-surface: #ffffff;
+  --bg-subtle: #edf2f7;
+  --bg-hover: #f0f9ff;
+
+  --border-hairline: #dbe4ef;
+  --border-strong: #c2d0e2;
+
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-subtle: #ccfbf1;
+  --accent-border: #5eead4;
+  --accent-text: #115e59;
+  --text-on-accent: #ffffff;
+
+  --brand-bg: #0f766e;
+  --brand-fg: #ffffff;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --tip-bg: #f0fdfa;
+  --tip-border: #99f6e4;
+  --tip-label: #0f766e;
+  --tip-text: #134e4a;
+
+  /* Four distinct calm flat pastel KPI tints */
+  --kpi-1-bg: #eff6ff;
+  --kpi-1-border: #bfdbfe;
+  --kpi-1-label: #1d4ed8;
+
+  --kpi-2-bg: #f0fdfa;
+  --kpi-2-border: #99f6e4;
+  --kpi-2-label: #0f766e;
+
+  --kpi-3-bg: #fffbeb;
+  --kpi-3-border: #fde68a;
+  --kpi-3-label: #b45309;
+
+  --kpi-4-bg: #f5f3ff;
+  --kpi-4-border: #ddd6fe;
+  --kpi-4-label: #6d28d9;
+
+  --card-kicker-1: #0f766e;
+  --card-kicker-2: #6d28d9;
+}
+
+/* Student Theme — Dark Mode (warm deep navy, bright accessible color coding) */
+:root[data-role='student'][data-theme='dark'] {
+  --bg-canvas: #0f1626;
+  --bg-surface: #172036;
+  --bg-subtle: #202c47;
+  --bg-hover: #1c2740;
+
+  --border-hairline: #273554;
+  --border-strong: #394b72;
+
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-subtle: rgba(45, 212, 191, 0.16);
+  --accent-border: rgba(45, 212, 191, 0.36);
+  --accent-text: #99f6e4;
+  --text-on-accent: #042f2e;
+
+  --brand-bg: #0d9488;
+  --brand-fg: #ffffff;
+
+  --tip-bg: rgba(45, 212, 191, 0.13);
+  --tip-border: rgba(45, 212, 191, 0.32);
+  --tip-label: #5eead4;
+  --tip-text: #e2e8f0;
+
+  --kpi-1-bg: rgba(59, 130, 246, 0.14);
+  --kpi-1-border: rgba(96, 165, 250, 0.36);
+  --kpi-1-label: #93c5fd;
+
+  --kpi-2-bg: rgba(20, 184, 166, 0.14);
+  --kpi-2-border: rgba(45, 212, 191, 0.36);
+  --kpi-2-label: #5eead4;
+
+  --kpi-3-bg: rgba(245, 158, 11, 0.14);
+  --kpi-3-border: rgba(251, 191, 36, 0.36);
+  --kpi-3-label: #fcd34d;
+
+  --kpi-4-bg: rgba(139, 92, 246, 0.15);
+  --kpi-4-border: rgba(167, 139, 250, 0.36);
+  --kpi-4-label: #c4b5fd;
+
+  --card-kicker-1: #5eead4;
+  --card-kicker-2: #c4b5fd;
+}
+
 *,
 *::before,
 *::after {
@@ -62,6 +231,11 @@ body {
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+:root[data-theme='dark'] body {
+  letter-spacing: 0.005em;
 }
 
 h1,

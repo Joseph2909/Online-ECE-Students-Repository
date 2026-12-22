@@ -1,6 +1,7 @@
 import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
 import { clearChildren, el } from './dom.js';
+import { initThemeToggle, renderSiteFooter } from './theme.js';
 
 const headingEl = document.getElementById('status-heading');
 const noticeEl = document.getElementById('status-notice');
@@ -43,6 +44,7 @@ async function loadAccountStatus() {
     clearChildren(detailsEl);
     const items = [
       { label: 'Full Name', value: user.fullName },
+      { label: 'Department', value: user.department || 'Electrical & Computer Engineering' },
       { label: 'Email', value: user.email, mono: true },
       { label: 'Staff ID', value: user.identifier, mono: true },
       {
@@ -96,4 +98,6 @@ signoutBtn?.addEventListener('click', async () => {
   window.location.href = '/login';
 });
 
+initThemeToggle();
+renderSiteFooter(document.querySelector('.auth-page'), { variant: 'auth' });
 loadAccountStatus();

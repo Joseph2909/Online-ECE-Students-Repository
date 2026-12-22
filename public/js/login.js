@@ -1,6 +1,7 @@
 import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
-import { clearChildren, el, roleLabel } from './dom.js';
+import { clearChildren, el } from './dom.js';
+import { initPasswordToggles, initThemeToggle, renderSiteFooter } from './theme.js';
 
 const tabSignIn = document.getElementById('tab-signin');
 const tabRegister = document.getElementById('tab-register');
@@ -9,7 +10,6 @@ const formRegister = document.getElementById('register-form');
 const authFeedback = document.getElementById('auth-feedback');
 const signInErrorEl = document.getElementById('signin-error');
 const signUpErrorEl = document.getElementById('signup-error');
-const demoContainer = document.getElementById('demo-accounts-list');
 
 const signInRoleStudent = document.getElementById('signin-role-student');
 const signInRoleLecturer = document.getElementById('signin-role-lecturer');
@@ -101,8 +101,8 @@ function setSignUpRole(role) {
   }
   if (regRoleNote) {
     regRoleNote.textContent = isStudent
-      ? 'Only @iuokada.edu.ng addresses are accepted. Student accounts get immediate access.'
-      : 'Only @iuokada.edu.ng addresses are accepted. Lecturer accounts start as Pending until approved by the department admin.';
+      ? 'Use your @iuokada.edu.ng email address. Student accounts get immediate access after verification.'
+      : 'Use your @iuokada.edu.ng email address. Lecturer accounts start as Pending until approved by an administrator.';
   }
   if (regSubmitBtn) {
     regSubmitBtn.textContent = isStudent
@@ -185,6 +185,9 @@ formRegister?.addEventListener('submit', async (event) => {
   event.preventDefault();
   clearFeedback();
   const fullName = document.getElementById('reg-name')?.value.trim() || '';
+  const department =
+    document.getElementById('reg-department')?.value.trim() ||
+    'Computer Engineering';
   const email = document.getElementById('reg-email')?.value.trim() || '';
   const identifier = regIdInput?.value.trim() || '';
   const level = Number(document.getElementById('reg-level')?.value || 300);
@@ -206,6 +209,7 @@ formRegister?.addEventListener('submit', async (event) => {
       options: {
         data: {
           full_name: fullName,
+          department,
           role: signUpRole,
           identifier,
           level: signUpRole === 'student' ? level : null,
@@ -260,54 +264,6 @@ async function loadCourseCatalog() {
   }
 }
 
-async function loadDemoAccounts() {
-  if (!demoContainer) return;
-  const res = await apiRequest('/api/auth/demo-accounts', { skipAuthRedirect: true });
-  clearChildren(demoContainer);
-
-  if (!res.ok || !Array.isArray(res.data?.accounts) || res.data.accounts.length === 0) {
-    demoContainer.appendChild(
-      el('div', { className: 'empty-state', text: 'No demo accounts available.' }),
-    );
-    return;
-  }
-
-  for (const account of res.data.accounts) {
-    const scopeText =
-      account.role === 'student'
-        ? `${account.identifier} · ${account.level} Level`
-        : `${account.identifier} · Courses: ${account.assignedCourses.join(', ')}`;
-
-    const row = el('div', { className: 'demo-item' }, [
-      el('div', {}, [
-        el('div', { className: 'demo-role', text: roleLabel(account.role) }),
-        el('div', { className: 'demo-name', text: account.fullName }),
-        el('div', { className: 'demo-detail mono', text: scopeText }),
-      ]),
-      el('button', {
-        type: 'button',
-        className: 'btn btn-primary btn-sm',
-        text: `Sign in as ${roleLabel(account.role)}`,
-        onClick: async () => {
-          clearFeedback();
-          const demoRes = await apiRequest('/api/auth/demo', {
-            method: 'POST',
-            skipAuthRedirect: true,
-            body: { accountId: account.id },
-          });
-          if (!demoRes.ok || !demoRes.data?.user) {
-            showFeedback(demoRes.data?.error || 'Demo sign in failed.');
-            return;
-          }
-          redirectAfterAuth(demoRes.data.user);
-        },
-      }),
-    ]);
-
-    demoContainer.appendChild(row);
-  }
-}
-
 function applyPostSignupState() {
   const params = new URLSearchParams(window.location.search);
   const prefilledEmail = params.get('email')?.trim() || '';
@@ -348,7 +304,9 @@ async function checkExistingSession() {
   }
 }
 
+initThemeToggle();
+initPasswordToggles();
+renderSiteFooter(document.querySelector('.auth-page'), { variant: 'auth' });
 applyPostSignupState();
 checkExistingSession();
 loadCourseCatalog();
-loadDemoAccounts();

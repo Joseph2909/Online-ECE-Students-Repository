@@ -191,6 +191,7 @@ export interface AuthService {
     email: string;
     password: string;
     identifier: string;
+    department?: string;
     level?: Level | null;
     assignedCourses?: string[];
   }): Promise<{ user?: PublicUser; error?: string; statusCode?: number }>;
@@ -199,6 +200,7 @@ export interface AuthService {
     fullName?: string;
     role?: 'student' | 'lecturer';
     identifier?: string;
+    department?: string;
     level?: Level | null;
     assignedCourses?: string[];
   }): Promise<{ user?: PublicUser; error?: string; statusCode?: number }>;

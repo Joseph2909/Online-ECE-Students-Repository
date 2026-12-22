@@ -17,6 +17,14 @@
       content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
     />
     <meta property="og:type" content="website" />
+    <script>
+      try {
+        const t =
+          localStorage.getItem('iuo_ece_theme') ||
+          (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', t);
+      } catch {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -36,9 +44,18 @@
   </head>
   <body>
     <main class="auth-page">
+      <div class="auth-toolbar" style="max-width: 560px">
+        <button
+          type="button"
+          class="theme-toggle-btn"
+          data-theme-toggle
+          aria-label="Switch theme"
+        >
+          Dark
+        </button>
+      </div>
       <section
-        class="surface"
-        style="width: 100%; max-width: 560px"
+        class="surface auth-card-wrap auth-card-wrap-wide"
         aria-labelledby="status-heading"
       >
         <div class="surface-header">

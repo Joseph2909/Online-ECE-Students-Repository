@@ -17,6 +17,14 @@
       content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
     />
     <meta property="og:type" content="website" />
+    <script>
+      try {
+        const t =
+          localStorage.getItem('iuo_ece_theme') ||
+          (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', t);
+      } catch {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -71,6 +79,14 @@
 
           <div class="topbar-right">
             <span id="topbar-role" class="topbar-role-label"></span>
+            <button
+              type="button"
+              class="theme-toggle-btn"
+              data-theme-toggle
+              aria-label="Switch theme"
+            >
+              Dark
+            </button>
             <button id="topbar-signout" type="button" class="btn btn-sm">
               Sign Out
             </button>
@@ -82,13 +98,15 @@
             <div>
               <h1 class="page-title">Academic Profile</h1>
               <p class="page-subtitle">
-                Account identity, departmental scope, and role-specific saved materials or assigned courses.
+                Your account details, department, and saved materials or assigned courses.
               </p>
             </div>
             <button id="profile-signout-btn" type="button" class="btn">
-              Switch Role / Sign Out
+              Sign Out
             </button>
           </div>
+
+          <div id="profile-guide-tip" class="guide-tip" hidden></div>
 
           <section class="surface" aria-labelledby="identity-title">
             <div class="surface-header">

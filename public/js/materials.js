@@ -22,6 +22,7 @@ import {
   triggerMaterialDownload,
   updateMaterial,
 } from './supabaseDb.js';
+import { renderGuideTip } from './theme.js';
 
 let currentSession = null;
 let cachedCourses = [];
@@ -58,13 +59,7 @@ function renderMaterialsTable(materials) {
 
   clearChildren(tbody);
   if (countEl) {
-    const scopeNote =
-      currentSession?.user?.role === 'lecturer'
-        ? ' — Lecture notes & approved past questions across ECE, plus marking schemes & results for your courses only'
-        : currentSession?.user?.role === 'student'
-          ? ' — Lecture notes, slides, and approved past questions across 100L–500L'
-          : '';
-    countEl.textContent = `${materials.length} record${materials.length === 1 ? '' : 's'} available${scopeNote}`;
+    countEl.textContent = `${materials.length} material${materials.length === 1 ? '' : 's'} found`;
   }
 
   if (materials.length === 0) {
@@ -430,60 +425,10 @@ async function initUploadSection(user) {
     } finally {
       if (submitBtn) {
         submitBtn.disabled = uploadableCourses.length === 0;
-        submitBtn.textContent = 'Upload File to Private Storage';
+        submitBtn.textContent = 'Upload Material';
       }
     }
   });
-}
-
-async function loadPermissionProbes() {
-  const sectionEl = document.getElementById('probes-section');
-  const listEl = document.getElementById('permission-probes-list');
-  const outputEl = document.getElementById('probe-output');
-  if (!sectionEl || !listEl || !outputEl) return;
-
-  if (currentSession?.user?.role === 'student') {
-    sectionEl.remove();
-    return;
-  }
-
-  sectionEl.hidden = false;
-  const res = await apiRequest('/api/permissions/summary');
-  clearChildren(listEl);
-
-  const probes = res.data?.probes || [];
-  for (const probe of probes) {
-    listEl.appendChild(
-      el('div', { className: 'probe-row' }, [
-        el('div', {}, [
-          el('div', { className: 'cell-title', text: probe.label }),
-          el('div', {
-            className: 'cell-meta',
-            text: `${probe.method} ${probe.endpoint} — ${probe.rule}`,
-          }),
-        ]),
-        el('button', {
-          type: 'button',
-          className: 'btn btn-sm',
-          text: 'Test Server Response',
-          onClick: async () => {
-            outputEl.hidden = false;
-            outputEl.textContent = `Sending ${probe.method} ${probe.endpoint}...`;
-            const probeRes = await apiRequest(probe.endpoint, {
-              method: probe.method,
-              body: probe.body || undefined,
-            });
-            const summary = {
-              httpStatus: probeRes.status,
-              allowed: probeRes.ok,
-              response: probeRes.data,
-            };
-            outputEl.textContent = JSON.stringify(summary, null, 2);
-          },
-        }),
-      ]),
-    );
-  }
 }
 
 async function initMaterialsPage() {
@@ -494,6 +439,27 @@ async function initMaterialsPage() {
   if (!currentSession) return;
 
   const { user } = currentSession;
+  const tipEl = document.getElementById('materials-guide-tip');
+  if (user.role === 'student') {
+    renderGuideTip(
+      tipEl,
+      'materials-student',
+      'Use Search and the Level/Semester filters to find notes quickly. Click View to read PDFs, Download to save them, or Save to Dashboard to bookmark favorites.',
+    );
+  } else if (user.role === 'lecturer') {
+    renderGuideTip(
+      tipEl,
+      'materials-lecturer',
+      'Upload new files using the form above for courses selected in your Profile. Past questions stay Pending until approved by you or an admin.',
+    );
+  } else {
+    renderGuideTip(
+      tipEl,
+      'materials-admin',
+      'Upload notes or past questions above, or use the table below to approve, hide, or delete items. Marking schemes and results are view-only.',
+    );
+  }
+
   const searchInput = document.getElementById('filter-search');
   const levelSelect = document.getElementById('filter-level');
   const semesterSelect = document.getElementById('filter-semester');
@@ -529,7 +495,7 @@ async function initMaterialsPage() {
   });
 
   await initUploadSection(user);
-  await Promise.all([loadMaterials(), loadPermissionProbes()]);
+  await loadMaterials();
 }
 
 initMaterialsPage();

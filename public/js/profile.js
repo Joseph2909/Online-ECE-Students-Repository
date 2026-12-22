@@ -14,6 +14,7 @@ import {
   triggerMaterialDownload,
   updateLecturerCourses,
 } from './supabaseDb.js';
+import { renderGuideTip } from './theme.js';
 
 function renderProfileIdentity(user, capabilities) {
   const kvGrid = document.getElementById('profile-kv-grid');
@@ -310,6 +311,28 @@ async function initProfilePage() {
   if (!session) return;
 
   renderProfileIdentity(session.user, session.capabilities);
+
+  const tipEl = document.getElementById('profile-guide-tip');
+  if (session.user.role === 'student') {
+    renderGuideTip(
+      tipEl,
+      'profile-student',
+      'Your selected department and academic level appear above. Below you can view, download, or unbookmark saved study materials.',
+    );
+  } else if (session.user.role === 'lecturer') {
+    renderGuideTip(
+      tipEl,
+      'profile-lecturer',
+      'Check the boxes for every course you teach and click Save Courses Taught so those courses appear in your upload dropdown.',
+    );
+  } else {
+    renderGuideTip(
+      tipEl,
+      'profile-admin',
+      'Review your administrator details above. To add or remove courses or approve lecturers, open Dashboard from the left menu.',
+    );
+  }
+
   await renderRoleScopeSection(session.user);
 
   const signoutBtn = document.getElementById('profile-signout-btn');

@@ -17,6 +17,14 @@
       content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
     />
     <meta property="og:type" content="website" />
+    <script>
+      try {
+        const t =
+          localStorage.getItem('iuo_ece_theme') ||
+          (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', t);
+      } catch {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -71,6 +79,14 @@
 
           <div class="topbar-right">
             <span id="topbar-role" class="topbar-role-label"></span>
+            <button
+              type="button"
+              class="theme-toggle-btn"
+              data-theme-toggle
+              aria-label="Switch theme"
+            >
+              Dark
+            </button>
             <button id="topbar-signout" type="button" class="btn btn-sm">
               Sign Out
             </button>
@@ -96,9 +112,8 @@
             </div>
           </div>
 
-          <div id="role-scope-notice" class="notice notice-accent">
-            Loading role policy...
-          </div>
+          <div id="dashboard-guide-tip" class="guide-tip" hidden></div>
+          <div id="role-scope-notice" class="notice notice-accent" hidden></div>
 
           <section id="dashboard-kpis" class="kpi-grid" aria-label="Repository overview">
             <div class="kpi-cell"><div class="skeleton-line"></div></div>
@@ -516,13 +531,13 @@
             <div class="surface-header">
               <div>
                 <h2 id="recent-title" class="section-title">
-                  Accessible Sample Materials Preview
+                  Recent Materials
                 </h2>
                 <p id="recent-caption" class="section-caption">
-                  Scoped to records your active role is permitted to view. Files stream from private storage outside the public folder.
+                  Latest uploaded course materials available to your account.
                 </p>
               </div>
-              <a href="/materials.html" class="btn btn-sm">Open Full Materials Directory</a>
+              <a href="/materials.html" class="btn btn-sm">View All Materials</a>
             </div>
 
             <div class="table-wrap">
@@ -618,10 +633,10 @@
             <div class="surface-header">
               <div>
                 <h2 id="matrix-title" class="section-title">
-                  Server-Enforced Permission Matrix
+                  Role Access Overview
                 </h2>
                 <p class="section-caption">
-                  Every API request and private file stream validates identity, role, approval status, and course ownership on the server.
+                  Summary of what Students, Lecturers, and Administrators can view or manage.
                 </p>
               </div>
             </div>

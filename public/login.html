@@ -17,6 +17,14 @@
       content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
     />
     <meta property="og:type" content="website" />
+    <script>
+      try {
+        const t =
+          localStorage.getItem('iuo_ece_theme') ||
+          (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', t);
+      } catch {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -36,25 +44,43 @@
   </head>
   <body>
     <main class="auth-page">
-      <div class="auth-grid">
+      <div class="auth-toolbar">
+        <button
+          type="button"
+          class="theme-toggle-btn"
+          data-theme-toggle
+          aria-label="Switch theme"
+        >
+          Dark
+        </button>
+      </div>
+
+      <div class="auth-card-wrap">
         <section class="surface" aria-labelledby="auth-heading">
-          <div class="surface-header">
+          <div class="auth-brand-row">
+            <span class="brand-monogram" aria-hidden="true">ECE</span>
             <div>
-              <h1 id="auth-heading" class="page-title">
-                IUO ECE Academic Repository
+              <h1 id="auth-heading" class="page-title" style="font-size: 20px">
+                IUO ECE Repository
               </h1>
               <p class="section-caption">
-                Department of Electrical &amp; Computer Engineering · Igbinedion University Okada
+                Igbinedion University Okada
               </p>
             </div>
           </div>
 
-          <div class="segmented" role="tablist" aria-label="Authentication mode">
+          <div
+            class="segmented"
+            role="tablist"
+            aria-label="Authentication mode"
+            style="width: 100%; margin-top: 16px"
+          >
             <button
               id="tab-signin"
               type="button"
               role="tab"
               class="segmented-btn is-active"
+              style="flex: 1"
             >
               Sign In
             </button>
@@ -63,6 +89,7 @@
               type="button"
               role="tab"
               class="segmented-btn"
+              style="flex: 1"
             >
               Sign Up
             </button>
@@ -107,14 +134,23 @@
 
             <div class="field-group">
               <label for="login-password" class="field-label">Password</label>
-              <input
-                id="login-password"
-                type="password"
-                class="input"
-                placeholder="Enter your password"
-                required
-                autocomplete="current-password"
-              />
+              <div class="password-field">
+                <input
+                  id="login-password"
+                  type="password"
+                  class="input"
+                  placeholder="Enter your password"
+                  required
+                  autocomplete="current-password"
+                />
+                <button
+                  type="button"
+                  class="password-toggle-btn"
+                  data-password-toggle="login-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                ></button>
+              </div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-full">
@@ -148,7 +184,7 @@
             </div>
 
             <p id="signup-role-note" class="cell-meta">
-              Only @iuokada.edu.ng addresses are accepted. Student accounts get immediate access.
+              Use your @iuokada.edu.ng email address. Student accounts get immediate access after verification.
             </p>
 
             <div class="field-group">
@@ -160,6 +196,14 @@
                 placeholder="e.g. Osasere Ehigiator"
                 required
               />
+            </div>
+
+            <div class="field-group">
+              <label for="reg-department" class="field-label">Department</label>
+              <select id="reg-department" class="select" required>
+                <option value="Computer Engineering">Computer Engineering</option>
+                <option value="Electrical Engineering">Electrical Engineering</option>
+              </select>
             </div>
 
             <div class="field-group">
@@ -198,24 +242,30 @@
             </div>
 
             <div id="reg-courses-group" class="field-group" hidden>
-              <span class="field-label">Assigned ECE Courses (select courses you teach)</span>
-              <div
-                id="reg-courses-list"
-                class="demo-list"
-                style="max-height: 180px; overflow-y: auto; padding: 10px 12px; gap: 8px"
-              ></div>
+              <span class="field-label">Assigned Courses (select courses you teach)</span>
+              <div id="reg-courses-list" class="course-checklist"></div>
             </div>
 
             <div class="field-group">
               <label for="reg-password" class="field-label">Password</label>
-              <input
-                id="reg-password"
-                type="password"
-                class="input"
-                placeholder="Minimum 6 characters"
-                minlength="6"
-                required
-              />
+              <div class="password-field">
+                <input
+                  id="reg-password"
+                  type="password"
+                  class="input"
+                  placeholder="Minimum 6 characters"
+                  minlength="6"
+                  required
+                  autocomplete="new-password"
+                />
+                <button
+                  type="button"
+                  class="password-toggle-btn"
+                  data-password-toggle="reg-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                ></button>
+              </div>
             </div>
 
             <button id="reg-submit-btn" type="submit" class="btn btn-primary btn-full">
@@ -224,27 +274,6 @@
 
             <p id="signup-error" class="cell-meta state-danger" role="alert" hidden></p>
           </form>
-        </section>
-
-        <section class="surface" aria-labelledby="demo-heading">
-          <div class="surface-header">
-            <div>
-              <h2 id="demo-heading" class="section-title">
-                Quick Demo Accounts
-              </h2>
-              <p class="section-caption">
-                Test Student and Lecturer views directly, or use the Sign Up tab to register a new @iuokada.edu.ng Student or pending Lecturer account.
-              </p>
-            </div>
-          </div>
-
-          <div id="demo-accounts-list" class="demo-list">
-            <div class="empty-state">Loading demo accounts...</div>
-          </div>
-
-          <p class="cell-meta" style="margin-top: 16px">
-            Two Lecturer demo accounts are available to test course-ownership permissions (ECE 301/305/501 vs. ECE 201/204/401).
-          </p>
         </section>
       </div>
     </main>

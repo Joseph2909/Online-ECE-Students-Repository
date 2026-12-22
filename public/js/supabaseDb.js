@@ -88,6 +88,12 @@ export async function ensureUserProfile(expressUser) {
       return existing;
     }
 
+    const selectedDepartment =
+      (typeof authUser.user_metadata?.department === 'string' &&
+        authUser.user_metadata.department.trim()) ||
+      expressUser.department ||
+      'Electrical & Computer Engineering';
+
     const payload = {
       user_id: authUser.id,
       full_name: expressUser.fullName || authUser.email,
@@ -95,7 +101,7 @@ export async function ensureUserProfile(expressUser) {
       role: expressUser.role === 'lecturer' ? 'lecturer' : 'student',
       account_status: expressUser.accountStatus || 'approved',
       identifier: expressUser.identifier || '',
-      department: expressUser.department || 'Electrical & Computer Engineering',
+      department: selectedDepartment,
       level: expressUser.role === 'student' ? (expressUser.level || 300) : null,
       assigned_courses: Array.isArray(expressUser.assignedCourses)
         ? expressUser.assignedCourses

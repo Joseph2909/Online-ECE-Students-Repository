@@ -12,6 +12,7 @@ import {
   getMaterialSignedUrl,
   triggerMaterialDownload,
 } from './supabaseDb.js';
+import { initThemeToggle, renderSiteFooter } from './theme.js';
 
 function createNavIcon(kind) {
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -189,6 +190,13 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
   if (sbProfile && Array.isArray(sbProfile.assigned_courses)) {
     user.assignedCourses = sbProfile.assigned_courses;
   }
+  if (sbProfile?.department) {
+    user.department = sbProfile.department;
+  }
+
+  document.documentElement.setAttribute('data-role', user.role);
+  initThemeToggle();
+  renderSiteFooter(document.querySelector('.main-column'), { variant: 'app' });
 
   const sidebar = document.getElementById('app-sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');
@@ -255,7 +263,7 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
         el('button', {
           type: 'button',
           className: 'btn btn-sm btn-full',
-          text: 'Switch Role / Sign Out',
+          text: 'Sign Out',
           onClick: handleLogout,
         }),
       ]),

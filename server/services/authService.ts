@@ -13,6 +13,17 @@ const SESSION_SIGNING_KEY =
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 const INSTITUTIONAL_EMAIL_REGEX = /^[^\s@]+@iuokada\.edu\.ng$/;
+const ALLOWED_DEPARTMENTS = new Set([
+  'Computer Engineering',
+  'Electrical Engineering',
+]);
+
+function normalizeDepartment(raw?: string): string {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  return ALLOWED_DEPARTMENTS.has(trimmed)
+    ? trimmed
+    : 'Electrical & Computer Engineering';
+}
 
 export interface SessionPayload {
   sub: string;
@@ -212,6 +223,7 @@ class LocalAuthService implements AuthService {
     email: string;
     password: string;
     identifier: string;
+    department?: string;
     level?: Level | null;
     assignedCourses?: string[];
   }): Promise<{ user?: PublicUser; error?: string; statusCode?: number }> {
@@ -267,7 +279,7 @@ class LocalAuthService implements AuthService {
       emailVerified: true,
       emailVerificationToken: null,
       identifier: input.identifier.trim().toUpperCase(),
-      department: 'Electrical & Computer Engineering',
+      department: normalizeDepartment(input.department),
       level: isStudent ? (input.level ?? 300) : null,
       assignedCourses: isStudent ? [] : safeCourses,
       isDemoAccount: false,
@@ -384,6 +396,7 @@ class LocalAuthService implements AuthService {
     fullName?: string;
     role?: 'student' | 'lecturer';
     identifier?: string;
+    department?: string;
     level?: Level | null;
     assignedCourses?: string[];
   }): Promise<{ user?: PublicUser; error?: string; statusCode?: number }> {
@@ -401,6 +414,12 @@ class LocalAuthService implements AuthService {
       (u) => u.email.toLowerCase() === normalizedEmail,
     );
     if (existing) {
+      if (
+        typeof input.department === 'string' &&
+        ALLOWED_DEPARTMENTS.has(input.department.trim())
+      ) {
+        existing.department = input.department.trim();
+      }
       return { user: this.toPublicUser(existing) };
     }
 
@@ -430,7 +449,7 @@ class LocalAuthService implements AuthService {
       identifier:
         (input.identifier || '').trim() ||
         (isStudent ? 'IUO/ENG/ECE/NEW' : 'IUO/STAFF/ECE/NEW'),
-      department: 'Electrical & Computer Engineering',
+      department: normalizeDepartment(input.department),
       level:
         isStudent && input.level && [100, 200, 300, 400, 500].includes(input.level)
           ? input.level
