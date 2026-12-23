@@ -426,6 +426,36 @@ export async function getMaterialSignedUrl(material, mode = 'view') {
     return materialFileUrl(material, mode);
   }
 
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const accessToken = session?.access_token || '';
+
+  if (material.id && accessToken) {
+    const res = await apiRequest('/api/materials/signed-url', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: {
+        materialId: material.id,
+        mode,
+        accessToken,
+      },
+    });
+
+    if (res.ok && res.data?.signedUrl) {
+      return res.data.signedUrl;
+    }
+
+    if (res.status !== 503) {
+      throw new Error(
+        res.data?.error || 'Could not generate a signed URL for this file.',
+      );
+    }
+  }
+
   const options =
     mode === 'download' ? { download: material.fileName || true } : undefined;
 

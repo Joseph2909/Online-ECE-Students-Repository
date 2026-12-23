@@ -959,6 +959,201 @@ export function createApiRouter(): Router {
 
   /* -------------------------- Material Routes ---------------------------- */
 
+  const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const STORAGE_KEY_PATTERN = /^[0-9a-f-]{36}\/[a-zA-Z0-9._\-\/]+$/;
+
+  router.post(
+    '/materials/signed-url',
+    requireAuth,
+    requireApprovedAccount,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        const materialId =
+          typeof req.body?.materialId === 'string'
+            ? req.body.materialId.trim()
+            : '';
+        const mode: 'view' | 'download' =
+          req.body?.mode === 'download' ? 'download' : 'view';
+
+        if (!UUID_PATTERN.test(materialId)) {
+          res.status(400).json({ error: 'Invalid material ID.' });
+          return;
+        }
+
+        const serviceKey = (
+          process.env.SUPABASE_SERVICE_ROLE_KEY ||
+          process.env.SUPABASE_SECRET_KEY ||
+          ''
+        ).trim();
+        if (!serviceKey) {
+          res.status(503).json({
+            error: 'Server-side Storage signing is not configured.',
+          });
+          return;
+        }
+
+        const authHeader = req.get('authorization') || '';
+        const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+          ? authHeader.slice(7).trim()
+          : '';
+        const accessToken =
+          bearerToken ||
+          (typeof req.body?.accessToken === 'string'
+            ? req.body.accessToken.trim()
+            : '');
+
+        if (!accessToken) {
+          res.status(401).json({ error: 'Authentication required.' });
+          return;
+        }
+
+        const { data: verifiedData, error: verifyErr } =
+          await supabase.auth.getUser(accessToken);
+        const verifiedUser = verifiedData?.user;
+        if (
+          verifyErr ||
+          !verifiedUser ||
+          !verifiedUser.email ||
+          verifiedUser.email.toLowerCase() !== user.email.toLowerCase()
+        ) {
+          res.status(403).json({ error: 'Session verification failed.' });
+          return;
+        }
+
+        const supabaseUrl = (process.env.SUPABASE_URL || SUPABASE_URL)
+          .trim()
+          .replace(/\/rest\/v1\/?$/i, '')
+          .replace(/\/+$/, '');
+        const supabasePublicKey = (
+          process.env.SUPABASE_ANON_KEY || SUPABASE_PUBLIC_KEY
+        ).trim();
+
+        const sbAdmin = createClient(supabaseUrl, serviceKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const sbUser = createClient(supabaseUrl, supabasePublicKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          },
+        });
+
+        // Try reading with caller's verified JWT first (works even without service_role table SELECT grants),
+        // then fall back to sbAdmin (useful when admin previews pending/restricted files uploaded by lecturers).
+        let row: {
+          id: string;
+          user_id: string;
+          course_code: string;
+          content_type: string;
+          approval_status: string;
+          is_hidden: boolean;
+          file_name: string;
+          storage_key: string;
+        } | null = null;
+
+        const userLookup = await sbUser
+          .from('materials')
+          .select(
+            'id, user_id, course_code, content_type, approval_status, is_hidden, file_name, storage_key',
+          )
+          .eq('id', materialId)
+          .maybeSingle();
+
+        if (!userLookup.error && userLookup.data) {
+          row = userLookup.data;
+        } else {
+          const adminLookup = await sbAdmin
+            .from('materials')
+            .select(
+              'id, user_id, course_code, content_type, approval_status, is_hidden, file_name, storage_key',
+            )
+            .eq('id', materialId)
+            .maybeSingle();
+          if (!adminLookup.error && adminLookup.data) {
+            row = adminLookup.data;
+          }
+        }
+
+        if (!row) {
+          res.status(404).json({ error: 'Material not found or not accessible.' });
+          return;
+        }
+
+        const isOwner = row.user_id === verifiedUser.id;
+        const isRestricted =
+          row.content_type === 'marking_schemes' ||
+          row.content_type === 'results';
+        const isPublicApproved =
+          !row.is_hidden &&
+          row.approval_status === 'approved' &&
+          !isRestricted;
+
+        let allowedView = false;
+        let allowedDownload = false;
+
+        if (user.role === 'admin') {
+          allowedView = true;
+          allowedDownload = !isRestricted;
+        } else if (user.role === 'lecturer') {
+          const assignedSet = new Set(
+            (user.assignedCourses || []).map((c) => c.trim().toUpperCase()),
+          );
+          const inAssignedCourse = assignedSet.has(
+            String(row.course_code || '').trim().toUpperCase(),
+          );
+          allowedView =
+            isOwner || isPublicApproved || (isRestricted && inAssignedCourse);
+          allowedDownload = allowedView;
+        } else {
+          allowedView = isPublicApproved;
+          allowedDownload = isPublicApproved;
+        }
+
+        if (!allowedView || (mode === 'download' && !allowedDownload)) {
+          res.status(403).json({
+            error:
+              mode === 'download'
+                ? 'You do not have permission to download this file.'
+                : 'You do not have permission to view this file.',
+          });
+          return;
+        }
+
+        const storageKey = String(row.storage_key || '').trim();
+        if (
+          !storageKey ||
+          !STORAGE_KEY_PATTERN.test(storageKey) ||
+          storageKey.includes('..')
+        ) {
+          res.status(400).json({ error: 'Invalid stored file path.' });
+          return;
+        }
+
+        const signOptions =
+          mode === 'download' ? { download: row.file_name || true } : undefined;
+        const { data: signedData, error: signErr } = await sbAdmin.storage
+          .from('app-files')
+          .createSignedUrl(storageKey, 3600, signOptions);
+
+        if (signErr || !signedData?.signedUrl) {
+          res.status(404).json({
+            error: signErr?.message || 'Object not found',
+          });
+          return;
+        }
+
+        res.json({ signedUrl: signedData.signedUrl });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
   router.get(
     '/materials',
     requireAuth,
