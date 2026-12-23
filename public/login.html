@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sign In — Online Repository for Igbinedion University Okada ECE Students</title>
+    <title>IUO ECE Repository — Online Repository for Igbinedion University Okada ECE Students</title>
     <meta
       name="description"
-      content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
+      content="Academic repository for Electrical and Computer Engineering students and lecturers at Igbinedion University Okada."
     />
     <meta
       property="og:title"
@@ -14,7 +14,7 @@
     />
     <meta
       property="og:description"
-      content="Academic repository for Electrical and Computer Engineering students, lecturers, and administrators at Igbinedion University Okada."
+      content="Academic repository for Electrical and Computer Engineering students and lecturers at Igbinedion University Okada."
     />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/png" href="/assets/aistudio/images_c86c6bc5.png" />
@@ -46,270 +46,591 @@
       }
     </script>
   </head>
-  <body>
-    <div id="page-skeleton" class="page-skeleton" aria-label="Loading sign in">
-      <div class="skel-auth-wrap" aria-hidden="true">
-        <div class="skel-card skel-auth-card">
-          <div class="skel-block skel-auth-art"></div>
-          <div class="skel-stack">
-            <div class="skel-block" style="height: 22px; width: 58%; margin: 0 auto"></div>
-            <div class="skel-block" style="height: 13px; width: 42%; margin: 0 auto"></div>
+  <body class="landing-body">
+    <div id="page-skeleton" class="page-skeleton" aria-label="Loading IUO ECE Repository">
+      <div class="skel-landing" aria-hidden="true">
+        <div class="skel-topbar">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <div class="skel-block" style="width: 38px; height: 38px; border-radius: 10px"></div>
+            <div class="skel-block" style="height: 16px; width: 148px"></div>
           </div>
-          <div class="skel-block" style="height: 38px; width: 100%"></div>
-          <div class="skel-block skel-row"></div>
-          <div class="skel-block skel-row"></div>
-          <div class="skel-block" style="height: 40px; width: 100%"></div>
+          <div style="display: flex; align-items: center; gap: 12px">
+            <div class="skel-block" style="height: 34px; width: 64px"></div>
+            <div class="skel-block" style="height: 36px; width: 88px"></div>
+          </div>
+        </div>
+        <div class="skel-landing-inner">
+          <div class="skel-landing-hero">
+            <div class="skel-stack" style="gap: 16px; justify-content: center">
+              <div class="skel-block" style="height: 14px; width: 220px"></div>
+              <div class="skel-block" style="height: 44px; width: 92%"></div>
+              <div class="skel-block" style="height: 44px; width: 74%"></div>
+              <div class="skel-block" style="height: 18px; width: 88%"></div>
+              <div class="skel-block" style="height: 18px; width: 68%"></div>
+              <div style="display: flex; gap: 12px; margin-top: 8px">
+                <div class="skel-block" style="height: 44px; width: 170px"></div>
+                <div class="skel-block" style="height: 44px; width: 130px"></div>
+              </div>
+            </div>
+            <div class="skel-card" style="padding: 20px">
+              <div class="skel-block" style="height: 250px; width: 100%; border-radius: 14px"></div>
+            </div>
+          </div>
+          <div class="skel-kpi-grid">
+            <div class="skel-kpi">
+              <div class="skel-block" style="height: 13px; width: 55%"></div>
+              <div class="skel-block" style="height: 24px; width: 70%"></div>
+            </div>
+            <div class="skel-kpi">
+              <div class="skel-block" style="height: 13px; width: 55%"></div>
+              <div class="skel-block" style="height: 24px; width: 70%"></div>
+            </div>
+            <div class="skel-kpi">
+              <div class="skel-block" style="height: 13px; width: 55%"></div>
+              <div class="skel-block" style="height: 24px; width: 70%"></div>
+            </div>
+            <div class="skel-kpi">
+              <div class="skel-block" style="height: 13px; width: 55%"></div>
+              <div class="skel-block" style="height: 24px; width: 70%"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <main class="auth-page">
-      <div class="auth-toolbar">
-        <button
-          type="button"
-          class="theme-toggle-btn"
-          data-theme-toggle
-          aria-label="Switch theme"
-        >
-          Dark
-        </button>
-      </div>
-
-      <div class="auth-card-wrap">
-        <section class="surface" aria-labelledby="auth-heading">
-          <div class="auth-illustration-wrap">
-            <img
-              src="/assets/images/auth-welcome.jpg"
-              alt="Open pastel engineering notebook with friendly study mascot"
-              loading="eager"
-            />
-          </div>
-          <div class="auth-brand-row">
-            <span class="brand-monogram">
+    <div id="top" class="landing-page">
+      <header class="landing-header">
+        <div class="landing-header-inner">
+          <a href="#top" class="landing-brand">
+            <span class="brand-monogram landing-brand-logo">
               <img
                 src="/assets/aistudio/images_c86c6bc5.png"
                 alt="Igbinedion University Okada logo"
                 class="brand-monogram-img"
               />
             </span>
-            <div>
-              <h1 id="auth-heading" class="page-title" style="font-size: 20px">
-                IUO ECE Repository
-              </h1>
-              <p class="section-caption">
-                Igbinedion University Okada
+            <span class="landing-brand-name">IUO ECE Repository</span>
+          </a>
+
+          <nav class="landing-nav" aria-label="Page sections">
+            <a href="#overview" class="landing-nav-link">Overview</a>
+            <a href="#features" class="landing-nav-link">What It Does</a>
+            <a href="#roles" class="landing-nav-link">Who It's For</a>
+            <a href="#how-it-works" class="landing-nav-link">How It Works</a>
+          </nav>
+
+          <div class="landing-header-actions">
+            <button
+              type="button"
+              class="theme-toggle-btn"
+              data-theme-toggle
+              aria-label="Switch theme"
+            >
+              Dark
+            </button>
+            <a
+              href="#auth-section"
+              class="btn btn-primary btn-sm"
+              data-jump-auth="signin"
+            >
+              Sign In
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main class="landing-main">
+        <!-- Hero Split -->
+        <section id="overview" class="landing-hero" aria-labelledby="landing-hero-title">
+          <div class="landing-hero-copy">
+            <p class="landing-kicker">
+              Igbinedion University Okada · Electrical &amp; Computer Engineering
+            </p>
+            <h1 id="landing-hero-title" class="landing-hero-title">
+              Where ECE notes, past questions, and courses come
+              <span class="hl-mark hl-yellow">together</span>
+            </h1>
+            <p class="landing-hero-lead">
+              A single organized study hub for students and lecturers. Browse lecture
+              notes, preview PDFs right in your browser, bookmark topics for exam week,
+              and stay on top of every course from 100L to 500L.
+            </p>
+            <div class="landing-hero-actions">
+              <a
+                href="#auth-section"
+                class="btn btn-primary landing-cta-lg"
+                data-jump-auth="register"
+              >
+                Create an Account
+              </a>
+              <a href="#features" class="landing-text-link">
+                See what it does
+              </a>
+            </div>
+          </div>
+
+          <div class="landing-hero-media">
+            <div class="landing-art-card">
+              <img
+                src="/assets/images/landing-campus-hub.jpg"
+                alt="Playful pastel engineering study desk with an open circuit notebook, folders, laptop, and friendly study robot"
+                referrerpolicy="no-referrer"
+                loading="eager"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- Clean Unboxed Facts Row -->
+        <section class="landing-facts landing-reveal" aria-label="Repository highlights">
+          <div class="landing-fact">
+            <span class="landing-fact-value tabular">100L – 500L</span>
+            <span class="landing-fact-label">Department course catalog organized by level and semester</span>
+          </div>
+          <div class="landing-fact">
+            <span class="landing-fact-value">Notes &amp; Slides</span>
+            <span class="landing-fact-label">Preview PDFs instantly or download copies for offline reading</span>
+          </div>
+          <div class="landing-fact">
+            <span class="landing-fact-value">Past Questions</span>
+            <span class="landing-fact-label">Reviewed and approved before students access them</span>
+          </div>
+          <div class="landing-fact">
+            <span class="landing-fact-value">Role-Based</span>
+            <span class="landing-fact-label">Dedicated workspaces tailored for both students and lecturers</span>
+          </div>
+        </section>
+
+        <!-- What It Does — Asymmetric Bento Grid -->
+        <section id="features" class="landing-section" aria-labelledby="features-heading">
+          <div class="landing-section-head landing-reveal">
+            <p class="landing-section-kicker">What It Does</p>
+            <h2 id="features-heading" class="landing-section-title">
+              Built to replace scattered group chats and lost PDFs
+            </h2>
+            <p class="landing-section-desc">
+              Everything uploaded to the department stays tidy, searchable, and easy to
+              revisit on your phone or laptop.
+            </p>
+          </div>
+
+          <div class="landing-bento">
+            <article class="bento-card bento-span-2 bento-sky landing-reveal">
+              <div class="bento-copy">
+                <h3 class="bento-title">Search and filter in seconds</h3>
+                <p class="bento-desc">
+                  Filter materials by course code, academic level, semester, or content
+                  type. Open documents inside the built-in preview window without hunting
+                  through old messages.
+                </p>
+              </div>
+              <div class="bento-art">
+                <img
+                  src="/assets/images/ece-books.jpg"
+                  alt="Neatly stacked engineering notebooks and study materials"
+                  referrerpolicy="no-referrer"
+                  loading="lazy"
+                />
+              </div>
+            </article>
+
+            <article class="bento-card bento-yellow landing-reveal">
+              <div class="bento-copy">
+                <h3 class="bento-title">Save favorites to your Dashboard</h3>
+                <p class="bento-desc">
+                  Bookmark important lecture notes and approved past questions so your
+                  exam revision list stays pinned at the top whenever you sign in.
+                </p>
+              </div>
+            </article>
+
+            <article class="bento-card bento-mint landing-reveal">
+              <div class="bento-copy">
+                <h3 class="bento-title">Quality checks built right in</h3>
+                <p class="bento-desc">
+                  Past questions wait for review before students see them, keeping the
+                  shared library accurate and reliable across every semester.
+                </p>
+              </div>
+            </article>
+
+            <article class="bento-card bento-span-2 bento-lavender landing-reveal">
+              <div class="bento-copy">
+                <h3 class="bento-title">Right tools for every role</h3>
+                <p class="bento-desc">
+                  Students browse, read, download, and bookmark study files. Lecturers
+                  upload notes for their assigned courses, manage materials, and review
+                  past questions before they go live.
+                </p>
+              </div>
+              <div class="bento-art">
+                <img
+                  src="/assets/images/landing-roles-collab.jpg"
+                  alt="Organized course folders, checkmark shield, magnifying glass, bookmark, and graduation cap"
+                  referrerpolicy="no-referrer"
+                  loading="lazy"
+                />
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Who It's For — Interactive Role Tabs -->
+        <section id="roles" class="landing-section" aria-labelledby="roles-heading">
+          <div class="landing-section-head landing-reveal">
+            <p class="landing-section-kicker">Who It's For</p>
+            <h2 id="roles-heading" class="landing-section-title">
+              Pick your role to see what you get
+            </h2>
+          </div>
+
+          <div class="landing-roles-shell landing-reveal">
+            <div class="landing-role-tabs" role="tablist" aria-label="Repository roles">
+              <button
+                type="button"
+                role="tab"
+                class="landing-role-tab is-active"
+                aria-selected="true"
+                data-role-preview="student"
+              >
+                Students
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="landing-role-tab"
+                aria-selected="false"
+                data-role-preview="lecturer"
+              >
+                Lecturers
+              </button>
+            </div>
+
+            <div class="landing-role-panel" role="tabpanel">
+              <div class="landing-role-art">
+                <img
+                  id="role-preview-img"
+                  src="/assets/images/hero-study-bot.jpg"
+                  alt="Friendly blue study assistant illustration for students"
+                  referrerpolicy="no-referrer"
+                />
+              </div>
+              <div class="landing-role-copy">
+                <h3 id="role-preview-title" class="landing-role-title">
+                  A calmer way to study for every level
+                </h3>
+                <p id="role-preview-desc" class="landing-role-desc">
+                  Choose Computer Engineering or Electrical Engineering when you sign up,
+                  then browse approved materials with a bright, easy-to-follow layout.
+                </p>
+                <ul id="role-preview-list" class="landing-role-list">
+                  <li>Browse lecture notes, slides, and approved past questions from 100L to 500L</li>
+                  <li>Preview documents directly in your browser or download them for offline study</li>
+                  <li>Save favorite materials to your Dashboard for quick revision before tests</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- How It Works -->
+        <section id="how-it-works" class="landing-section" aria-labelledby="steps-heading">
+          <div class="landing-section-head landing-reveal">
+            <p class="landing-section-kicker">How It Works</p>
+            <h2 id="steps-heading" class="landing-section-title">
+              Ready in three quick steps
+            </h2>
+          </div>
+
+          <div class="landing-steps">
+            <div class="landing-step landing-reveal">
+              <span class="landing-step-num hl-lavender">01</span>
+              <h3 class="landing-step-title">Create your account</h3>
+              <p class="landing-step-desc">
+                Scroll down to the sign-up form, pick Student or Lecturer, choose your
+                department, and register with your <span class="mono">@iuokada.edu.ng</span> email.
+              </p>
+            </div>
+
+            <div class="landing-step landing-reveal">
+              <span class="landing-step-num hl-mint">02</span>
+              <h3 class="landing-step-title">Verify your email</h3>
+              <p class="landing-step-desc">
+                Open the confirmation message sent to your inbox. Students can sign in
+                right away; lecturer accounts unlock once verified by the department.
+              </p>
+            </div>
+
+            <div class="landing-step landing-reveal">
+              <span class="landing-step-num hl-yellow">03</span>
+              <h3 class="landing-step-title">Open your notebook</h3>
+              <p class="landing-step-desc">
+                A short guided tour welcomes you on your first login, then you are free
+                to search, preview, bookmark, or upload course materials.
               </p>
             </div>
           </div>
+        </section>
 
-          <div
-            class="segmented"
-            role="tablist"
-            aria-label="Authentication mode"
-            style="width: 100%; margin-top: 16px"
-          >
-            <button
-              id="tab-signin"
-              type="button"
-              role="tab"
-              class="segmented-btn is-active"
-              style="flex: 1"
-            >
-              Sign In
-            </button>
-            <button
-              id="tab-register"
-              type="button"
-              role="tab"
-              class="segmented-btn"
-              style="flex: 1"
-            >
-              Sign Up
-            </button>
+        <!-- End-of-Scroll Sign In / Sign Up Section -->
+        <section
+          id="auth-section"
+          class="landing-auth-section"
+          aria-labelledby="auth-section-heading"
+        >
+          <div class="landing-auth-intro landing-reveal">
+            <div class="landing-auth-art-card">
+              <img
+                src="/assets/images/auth-welcome.jpg"
+                alt="Open pastel engineering notebook with friendly study mascot"
+                referrerpolicy="no-referrer"
+                loading="lazy"
+              />
+            </div>
+            <h2 id="auth-section-heading" class="landing-auth-title">
+              Ready to <span class="hl-mark hl-mint">jump in?</span>
+            </h2>
+            <p class="landing-auth-desc">
+              Sign in to continue where you left off, or create a new account in under a
+              minute using your university email.
+            </p>
+            <ul class="landing-auth-points">
+              <li>Use your official <span class="mono">@iuokada.edu.ng</span> email address</li>
+              <li>Pick between Computer Engineering and Electrical Engineering</li>
+              <li>Includes light and dark mode — switch anytime in the top corner</li>
+            </ul>
           </div>
 
-          <div id="auth-feedback" class="notice" hidden style="margin-top: 16px"></div>
+          <div class="auth-card-wrap landing-auth-form-wrap landing-reveal">
+            <section class="surface" aria-labelledby="auth-heading">
+              <div class="auth-brand-row">
+                <span class="brand-monogram">
+                  <img
+                    src="/assets/aistudio/images_c86c6bc5.png"
+                    alt="Igbinedion University Okada logo"
+                    class="brand-monogram-img"
+                  />
+                </span>
+                <div>
+                  <h3 id="auth-heading" class="page-title" style="font-size: 20px">
+                    IUO ECE Repository
+                  </h3>
+                  <p class="section-caption">
+                    Igbinedion University Okada
+                  </p>
+                </div>
+              </div>
 
-          <form id="signin-form" class="form-stack" style="margin-top: 20px">
-            <div class="field-group">
-              <span class="field-label">Account Role</span>
-              <div class="segmented" role="radiogroup" aria-label="Sign in role">
+              <div
+                class="segmented"
+                role="tablist"
+                aria-label="Authentication mode"
+                style="width: 100%; margin-top: 16px"
+              >
                 <button
-                  id="signin-role-student"
+                  id="tab-signin"
                   type="button"
+                  role="tab"
                   class="segmented-btn is-active"
-                  data-role="student"
+                  style="flex: 1"
                 >
-                  Student
+                  Sign In
                 </button>
                 <button
-                  id="signin-role-lecturer"
+                  id="tab-register"
                   type="button"
+                  role="tab"
                   class="segmented-btn"
-                  data-role="lecturer"
+                  style="flex: 1"
                 >
-                  Lecturer
+                  Sign Up
                 </button>
               </div>
-            </div>
 
-            <div class="field-group">
-              <label for="login-email" class="field-label">University Email</label>
-              <input
-                id="login-email"
-                type="email"
-                class="input"
-                placeholder="name@iuokada.edu.ng"
-                required
-                autocomplete="email"
-              />
-            </div>
+              <div id="auth-feedback" class="notice" hidden style="margin-top: 16px"></div>
 
-            <div class="field-group">
-              <label for="login-password" class="field-label">Password</label>
-              <div class="password-field">
-                <input
-                  id="login-password"
-                  type="password"
-                  class="input"
-                  placeholder="Enter your password"
-                  required
-                  autocomplete="current-password"
-                />
-                <button
-                  type="button"
-                  class="password-toggle-btn"
-                  data-password-toggle="login-password"
-                  aria-label="Show password"
-                  aria-pressed="false"
-                ></button>
-              </div>
-            </div>
+              <form id="signin-form" class="form-stack" style="margin-top: 20px">
+                <div class="field-group">
+                  <span class="field-label">Account Role</span>
+                  <div class="segmented" role="radiogroup" aria-label="Sign in role">
+                    <button
+                      id="signin-role-student"
+                      type="button"
+                      class="segmented-btn is-active"
+                      data-role="student"
+                    >
+                      Student
+                    </button>
+                    <button
+                      id="signin-role-lecturer"
+                      type="button"
+                      class="segmented-btn"
+                      data-role="lecturer"
+                    >
+                      Lecturer
+                    </button>
+                  </div>
+                </div>
 
-            <button type="submit" class="btn btn-primary btn-full">
-              Sign In
-            </button>
+                <div class="field-group">
+                  <label for="login-email" class="field-label">University Email</label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    class="input"
+                    placeholder="name@iuokada.edu.ng"
+                    required
+                    autocomplete="email"
+                  />
+                </div>
 
-            <p id="signin-error" class="cell-meta state-danger" role="alert" hidden></p>
-          </form>
+                <div class="field-group">
+                  <label for="login-password" class="field-label">Password</label>
+                  <div class="password-field">
+                    <input
+                      id="login-password"
+                      type="password"
+                      class="input"
+                      placeholder="Enter your password"
+                      required
+                      autocomplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      data-password-toggle="login-password"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                    ></button>
+                  </div>
+                </div>
 
-          <form id="register-form" class="form-stack" hidden style="margin-top: 20px">
-            <div class="field-group">
-              <span class="field-label">Account Role</span>
-              <div class="segmented" role="radiogroup" aria-label="Sign up role">
-                <button
-                  id="signup-role-student"
-                  type="button"
-                  class="segmented-btn is-active"
-                  data-role="student"
-                >
-                  Student
+                <button type="submit" class="btn btn-primary btn-full">
+                  Sign In
                 </button>
-                <button
-                  id="signup-role-lecturer"
-                  type="button"
-                  class="segmented-btn"
-                  data-role="lecturer"
-                >
-                  Lecturer
+
+                <p id="signin-error" class="cell-meta state-danger" role="alert" hidden></p>
+              </form>
+
+              <form id="register-form" class="form-stack" hidden style="margin-top: 20px">
+                <div class="field-group">
+                  <span class="field-label">Account Role</span>
+                  <div class="segmented" role="radiogroup" aria-label="Sign up role">
+                    <button
+                      id="signup-role-student"
+                      type="button"
+                      class="segmented-btn is-active"
+                      data-role="student"
+                    >
+                      Student
+                    </button>
+                    <button
+                      id="signup-role-lecturer"
+                      type="button"
+                      class="segmented-btn"
+                      data-role="lecturer"
+                    >
+                      Lecturer
+                    </button>
+                  </div>
+                </div>
+
+                <p id="signup-role-note" class="cell-meta">
+                  Use your @iuokada.edu.ng email address. Student accounts get immediate access after verification.
+                </p>
+
+                <div class="field-group">
+                  <label for="reg-name" class="field-label">Full Name</label>
+                  <input
+                    id="reg-name"
+                    type="text"
+                    class="input"
+                    placeholder="e.g. Osasere Ehigiator"
+                    required
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="reg-department" class="field-label">Department</label>
+                  <select id="reg-department" class="select" required>
+                    <option value="Computer Engineering">Computer Engineering</option>
+                    <option value="Electrical Engineering">Electrical Engineering</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="reg-email" class="field-label">University Email (@iuokada.edu.ng)</label>
+                  <input
+                    id="reg-email"
+                    type="email"
+                    class="input"
+                    placeholder="name@iuokada.edu.ng"
+                    required
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label id="reg-id-label" for="reg-identifier" class="field-label">
+                    Matriculation Number
+                  </label>
+                  <input
+                    id="reg-identifier"
+                    type="text"
+                    class="input mono"
+                    placeholder="12/345678/ENG"
+                    required
+                  />
+                </div>
+
+                <div id="reg-level-group" class="field-group">
+                  <label for="reg-level" class="field-label">Current Level</label>
+                  <select id="reg-level" class="select">
+                    <option value="100">100 Level</option>
+                    <option value="200">200 Level</option>
+                    <option value="300" selected>300 Level</option>
+                    <option value="400">400 Level</option>
+                    <option value="500">500 Level</option>
+                  </select>
+                </div>
+
+                <div id="reg-courses-group" class="field-group" hidden>
+                  <span class="field-label">Assigned Courses (select courses you teach)</span>
+                  <div id="reg-courses-list" class="course-checklist"></div>
+                </div>
+
+                <div class="field-group">
+                  <label for="reg-password" class="field-label">Password</label>
+                  <div class="password-field">
+                    <input
+                      id="reg-password"
+                      type="password"
+                      class="input"
+                      placeholder="Minimum 6 characters"
+                      minlength="6"
+                      required
+                      autocomplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      data-password-toggle="reg-password"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                    ></button>
+                  </div>
+                </div>
+
+                <button id="reg-submit-btn" type="submit" class="btn btn-primary btn-full">
+                  Create Student Account
                 </button>
-              </div>
-            </div>
 
-            <p id="signup-role-note" class="cell-meta">
-              Use your @iuokada.edu.ng email address. Student accounts get immediate access after verification.
-            </p>
-
-            <div class="field-group">
-              <label for="reg-name" class="field-label">Full Name</label>
-              <input
-                id="reg-name"
-                type="text"
-                class="input"
-                placeholder="e.g. Osasere Ehigiator"
-                required
-              />
-            </div>
-
-            <div class="field-group">
-              <label for="reg-department" class="field-label">Department</label>
-              <select id="reg-department" class="select" required>
-                <option value="Computer Engineering">Computer Engineering</option>
-                <option value="Electrical Engineering">Electrical Engineering</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label for="reg-email" class="field-label">University Email (@iuokada.edu.ng)</label>
-              <input
-                id="reg-email"
-                type="email"
-                class="input"
-                placeholder="name@iuokada.edu.ng"
-                required
-              />
-            </div>
-
-            <div class="field-group">
-              <label id="reg-id-label" for="reg-identifier" class="field-label">
-                Matriculation Number
-              </label>
-              <input
-                id="reg-identifier"
-                type="text"
-                class="input mono"
-                placeholder="12/345678/ENG"
-                required
-              />
-            </div>
-
-            <div id="reg-level-group" class="field-group">
-              <label for="reg-level" class="field-label">Current Level</label>
-              <select id="reg-level" class="select">
-                <option value="100">100 Level</option>
-                <option value="200">200 Level</option>
-                <option value="300" selected>300 Level</option>
-                <option value="400">400 Level</option>
-                <option value="500">500 Level</option>
-              </select>
-            </div>
-
-            <div id="reg-courses-group" class="field-group" hidden>
-              <span class="field-label">Assigned Courses (select courses you teach)</span>
-              <div id="reg-courses-list" class="course-checklist"></div>
-            </div>
-
-            <div class="field-group">
-              <label for="reg-password" class="field-label">Password</label>
-              <div class="password-field">
-                <input
-                  id="reg-password"
-                  type="password"
-                  class="input"
-                  placeholder="Minimum 6 characters"
-                  minlength="6"
-                  required
-                  autocomplete="new-password"
-                />
-                <button
-                  type="button"
-                  class="password-toggle-btn"
-                  data-password-toggle="reg-password"
-                  aria-label="Show password"
-                  aria-pressed="false"
-                ></button>
-              </div>
-            </div>
-
-            <button id="reg-submit-btn" type="submit" class="btn btn-primary btn-full">
-              Create Student Account
-            </button>
-
-            <p id="signup-error" class="cell-meta state-danger" role="alert" hidden></p>
-          </form>
+                <p id="signup-error" class="cell-meta state-danger" role="alert" hidden></p>
+              </form>
+            </section>
+          </div>
         </section>
-      </div>
-    </main>
+      </main>
+    </div>
 
     <script type="module" src="/js/login.js"></script>
   </body>

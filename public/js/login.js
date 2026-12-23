@@ -108,7 +108,7 @@ function setSignUpRole(role) {
   if (regRoleNote) {
     regRoleNote.textContent = isStudent
       ? 'Use your @iuokada.edu.ng email address. Student accounts get immediate access after verification.'
-      : 'Use your @iuokada.edu.ng email address. Lecturer accounts start as Pending until approved by an administrator.';
+      : 'Use your @iuokada.edu.ng email address. Lecturer accounts start as Pending until verified by the department.';
   }
   if (regSubmitBtn) {
     regSubmitBtn.textContent = isStudent
@@ -291,6 +291,7 @@ function applyPostSignupState() {
       'Your account has been permanently deleted.',
       false,
     );
+    document.getElementById('auth-section')?.scrollIntoView({ behavior: 'auto' });
   }
 
   if (isRegistered) {
@@ -298,7 +299,8 @@ function applyPostSignupState() {
       'Your account has been created. Please check your email and verify your address before logging in.',
       false,
     );
-    document.getElementById('login-password')?.focus();
+    document.getElementById('auth-section')?.scrollIntoView({ behavior: 'auto' });
+    document.getElementById('login-password')?.focus({ preventScroll: true });
   }
 }
 
@@ -319,9 +321,98 @@ async function checkExistingSession() {
   }
 }
 
+const ROLE_PREVIEW_DATA = {
+  student: {
+    img: '/assets/images/hero-study-bot.jpg',
+    alt: 'Friendly blue study assistant illustration for students',
+    title: 'A calmer way to study for every level',
+    desc: 'Choose Computer Engineering or Electrical Engineering when you sign up, then browse approved materials with a bright, easy-to-follow layout.',
+    bullets: [
+      'Browse lecture notes, slides, and approved past questions from 100L to 500L',
+      'Preview documents directly in your browser or download them for offline study',
+      'Save favorite materials to your Dashboard for quick revision before tests',
+    ],
+  },
+  lecturer: {
+    img: '/assets/images/ece-books.jpg',
+    alt: 'Stacked engineering textbooks and study notes for lecturers',
+    title: 'Share course materials without the mess',
+    desc: 'Pick the courses you teach in your Profile and upload lecture notes, past questions, marking schemes, or results in one organized place.',
+    bullets: [
+      'Upload files directly to your assigned courses with clear course and level tags',
+      'Review and approve pending past questions before students access them',
+      'Keep marking schemes and results private to authorized academic staff',
+    ],
+  },
+};
+
+function initLandingInteractions() {
+  const roleButtons = document.querySelectorAll('[data-role-preview]');
+  const roleImg = document.getElementById('role-preview-img');
+  const roleTitle = document.getElementById('role-preview-title');
+  const roleDesc = document.getElementById('role-preview-desc');
+  const roleList = document.getElementById('role-preview-list');
+
+  for (const btn of roleButtons) {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-role-preview');
+      const data = ROLE_PREVIEW_DATA[key];
+      if (!data) return;
+
+      for (const other of roleButtons) {
+        const active = other === btn;
+        other.classList.toggle('is-active', active);
+        other.setAttribute('aria-selected', String(active));
+      }
+
+      if (roleImg) {
+        roleImg.src = data.img;
+        roleImg.alt = data.alt;
+      }
+      if (roleTitle) roleTitle.textContent = data.title;
+      if (roleDesc) roleDesc.textContent = data.desc;
+      if (roleList) {
+        clearChildren(roleList);
+        for (const item of data.bullets) {
+          roleList.appendChild(el('li', { text: item }));
+        }
+      }
+    });
+  }
+
+  const jumpButtons = document.querySelectorAll('[data-jump-auth]');
+  for (const link of jumpButtons) {
+    link.addEventListener('click', (event) => {
+      const mode = link.getAttribute('data-jump-auth');
+      if (mode === 'signin' || mode === 'register') {
+        setAuthTab(mode);
+      }
+      const target = document.getElementById('auth-section');
+      if (target) {
+        event.preventDefault();
+        const reduceMotion =
+          window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+        const focusTarget =
+          mode === 'register'
+            ? document.getElementById('reg-name')
+            : document.getElementById('login-email');
+        if (focusTarget) {
+          setTimeout(() => focusTarget.focus({ preventScroll: true }), 420);
+        }
+      }
+    });
+  }
+}
+
 initThemeToggle();
 initPasswordToggles();
-renderSiteFooter(document.querySelector('.auth-page'), { variant: 'auth' });
+initLandingInteractions();
+renderSiteFooter(
+  document.querySelector('.landing-page') || document.querySelector('.auth-page'),
+  { variant: 'auth' },
+);
 initScrollAnimations();
 applyPostSignupState();
 Promise.allSettled([checkExistingSession(), loadCourseCatalog()]).finally(() => {

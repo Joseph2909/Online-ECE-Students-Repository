@@ -90,73 +90,75 @@
   --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Dark Theme — Cozy Midnight Study Notebook */
+/* Dark Theme — Premium Charcoal-Graphite Study Notebook */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg-canvas: #101528;
-  --bg-notebook-line: #1c2440;
-  --bg-surface: #18203a;
-  --bg-subtle: #232d50;
-  --bg-hover: #1f2847;
-  --overlay-bg: rgba(7, 10, 22, 0.78);
+  --bg-canvas: #111114;
+  --bg-notebook-line: #1b1b21;
+  --bg-surface: #18181c;
+  --bg-subtle: #222228;
+  --bg-hover: #2a2a32;
+  --overlay-bg: rgba(6, 6, 8, 0.78);
 
-  --border-hairline: #2d3961;
-  --border-strong: #46578c;
-  --border-ink: #6478b8;
-  --sticker-shadow: 3px 3px 0 #090d1a;
-  --sticker-shadow-sm: 2px 2px 0 #090d1a;
+  --border-hairline: #2d2d36;
+  --border-strong: #444452;
+  --border-ink: #525263;
+  --sticker-shadow: 3px 3px 0 #070709;
+  --sticker-shadow-sm: 2px 2px 0 #070709;
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-on-accent: #101528;
+  --text-primary: #f5f5f7;
+  --text-secondary: #b4b4c0;
+  --text-muted: #858594;
+  --text-on-accent: #111114;
 
-  --accent: #a78bfa;
-  --accent-hover: #c4b5fd;
-  --accent-subtle: rgba(167, 139, 250, 0.18);
-  --accent-border: rgba(167, 139, 250, 0.48);
-  --accent-text: #ddd6fe;
+  --accent: #b8a9ff;
+  --accent-hover: #cdc2ff;
+  --accent-subtle: #231f38;
+  --accent-border: #4d4278;
+  --accent-text: #d8d0ff;
 
-  --hl-lavender: rgba(167, 139, 250, 0.28);
-  --hl-yellow: rgba(250, 204, 21, 0.24);
-  --hl-mint: rgba(74, 222, 128, 0.22);
-  --hl-sky: rgba(56, 189, 248, 0.24);
-  --hl-pink: rgba(244, 114, 182, 0.24);
+  /* Velvety highlighter tints (crisp contrast on obsidian paper) */
+  --hl-lavender: #2d2647;
+  --hl-yellow: #3b3114;
+  --hl-mint: #153328;
+  --hl-sky: #152d40;
+  --hl-pink: #3b1e30;
 
-  --brand-bg: #6366f1;
+  --brand-bg: #6d5dfc;
   --brand-fg: #ffffff;
 
-  --status-ok: #4ade80;
-  --status-ok-bg: rgba(34, 197, 94, 0.18);
-  --status-ok-border: rgba(74, 222, 128, 0.42);
-  --status-warn: #fde047;
-  --status-danger: #fb7185;
-  --status-danger-bg: rgba(244, 63, 94, 0.18);
-  --status-danger-border: rgba(251, 113, 133, 0.42);
+  --status-ok: #6ee7b7;
+  --status-ok-bg: #132921;
+  --status-ok-border: #255241;
+  --status-warn: #fcd34d;
+  --status-danger: #fda4af;
+  --status-danger-bg: #2e171f;
+  --status-danger-border: #5c2b3c;
 
-  --tip-bg: rgba(250, 204, 21, 0.13);
-  --tip-border: rgba(250, 204, 21, 0.38);
-  --tip-label: #fde047;
-  --tip-text: #e2e8f0;
+  --tip-bg: #241f12;
+  --tip-border: #54451d;
+  --tip-label: #fcd34d;
+  --tip-text: #ebe7dc;
 
-  --kpi-1-bg: rgba(56, 189, 248, 0.15);
-  --kpi-1-border: rgba(56, 189, 248, 0.42);
+  /* Four opaque jewel-pastel sticker cards */
+  --kpi-1-bg: #142230;
+  --kpi-1-border: #264661;
   --kpi-1-label: #7dd3fc;
 
-  --kpi-2-bg: rgba(74, 222, 128, 0.15);
-  --kpi-2-border: rgba(74, 222, 128, 0.4);
-  --kpi-2-label: #86efac;
+  --kpi-2-bg: #13261f;
+  --kpi-2-border: #234d3d;
+  --kpi-2-label: #6ee7b7;
 
-  --kpi-3-bg: rgba(250, 204, 21, 0.14);
-  --kpi-3-border: rgba(250, 204, 21, 0.38);
-  --kpi-3-label: #fde047;
+  --kpi-3-bg: #282213;
+  --kpi-3-border: #52431d;
+  --kpi-3-label: #fcd34d;
 
-  --kpi-4-bg: rgba(192, 132, 252, 0.16);
-  --kpi-4-border: rgba(192, 132, 252, 0.42);
-  --kpi-4-label: #d8b4fe;
+  --kpi-4-bg: #211c33;
+  --kpi-4-border: #443869;
+  --kpi-4-label: #c4b5fd;
 
-  --card-kicker-1: #c4b5fd;
-  --card-kicker-2: #5eead4;
+  --card-kicker-1: #ccc0ff;
+  --card-kicker-2: #6ee7b7;
 }
 
 /* Student Theme — Extra Sunny & Playful Light Mode */
@@ -179,17 +181,17 @@
   --card-kicker-2: #7e22ce;
 }
 
-/* Student Theme — Cozy Playful Dark Mode */
+/* Student Theme — Premium Charcoal & Mint-Teal Dark Mode */
 :root[data-role='student'][data-theme='dark'] {
-  --bg-canvas: #10172b;
-  --bg-notebook-line: #1d2744;
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --accent-subtle: rgba(45, 212, 191, 0.18);
-  --accent-border: rgba(45, 212, 191, 0.45);
+  --bg-canvas: #111114;
+  --bg-notebook-line: #1b1b21;
+  --accent: #5eead4;
+  --accent-hover: #99f6e4;
+  --accent-subtle: #152b2a;
+  --accent-border: #275955;
   --accent-text: #99f6e4;
-  --text-on-accent: #042f2e;
-  --brand-bg: #0d9488;
+  --text-on-accent: #092623;
+  --brand-bg: #14b8a6;
   --brand-fg: #ffffff;
   --card-kicker-1: #5eead4;
   --card-kicker-2: #f9a8d4;

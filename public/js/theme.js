@@ -869,6 +869,7 @@ function registerRevealTargets(root = document) {
     '.surface',
     '.kpi-cell',
     '.saved-card',
+    '.landing-reveal',
     '.site-footer',
   ].join(',');
 
@@ -957,6 +958,7 @@ export function initScrollAnimations() {
 
     const container =
       document.querySelector('.main-column') ||
+      document.querySelector('.landing-page') ||
       document.querySelector('.auth-page') ||
       document.body;
     revealMutationObserver.observe(container, {
