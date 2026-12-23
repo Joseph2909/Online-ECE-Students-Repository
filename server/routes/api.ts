@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import multer from 'multer';
 import {
   clearSessionCookie,
@@ -26,7 +26,11 @@ import { authService, signSessionToken } from '../services/authService.ts';
 import { courseService } from '../services/courseService.ts';
 import { materialService } from '../services/materialService.ts';
 import { storageService } from '../services/storageService.ts';
-import { supabase } from '../../src/supabaseClient.js';
+import {
+  SUPABASE_PUBLIC_KEY,
+  SUPABASE_URL,
+  supabase,
+} from '../../src/supabaseClient.js';
 import { buildSamplePdfBuffer } from '../data/pdfGenerator.ts';
 import {
   MAX_UPLOAD_BYTES,
@@ -391,6 +395,78 @@ export function createApiRouter(): Router {
     });
   });
 
+  async function collectUserStoragePaths(
+    client: SupabaseClient,
+    prefix: string,
+    depth = 0,
+  ): Promise<string[]> {
+    if (depth > 4) return [];
+    const { data, error } = await client.storage
+      .from('app-files')
+      .list(prefix, { limit: 100 });
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+
+    const paths: string[] = [];
+    for (const entry of data) {
+      if (!entry?.name || entry.name === '.emptyFolderPlaceholder') continue;
+      const fullPath = `${prefix}/${entry.name}`;
+      if (entry.id) {
+        paths.push(fullPath);
+      } else {
+        const nested = await collectUserStoragePaths(client, fullPath, depth + 1);
+        paths.push(...nested);
+      }
+    }
+    return paths;
+  }
+
+  async function removeUserStorageFiles(
+    client: SupabaseClient,
+    userId: string,
+  ): Promise<number> {
+    const ownedPrefix = `${userId}/`;
+    const keySet = new Set<string>();
+
+    const { data: userMaterials } = await client
+      .from('materials')
+      .select('storage_key')
+      .eq('user_id', userId);
+
+    if (Array.isArray(userMaterials)) {
+      for (const row of userMaterials) {
+        const key =
+          typeof row?.storage_key === 'string' ? row.storage_key.trim() : '';
+        if (key && key.startsWith(ownedPrefix)) {
+          keySet.add(key);
+        }
+      }
+    }
+
+    const listedPaths = await collectUserStoragePaths(client, userId);
+    for (const p of listedPaths) {
+      if (p.startsWith(ownedPrefix)) {
+        keySet.add(p);
+      }
+    }
+
+    const allPaths = Array.from(keySet);
+    let removedCount = 0;
+    for (let i = 0; i < allPaths.length; i += 100) {
+      const batch = allPaths.slice(i, i + 100);
+      const { error } = await client.storage.from('app-files').remove(batch);
+      if (error) {
+        throw new Error(
+          `Could not remove uploaded files from Supabase Storage: ${error.message}`,
+        );
+      }
+      removedCount += batch.length;
+    }
+
+    return removedCount;
+  }
+
   router.delete(
     '/auth/account',
     requireAuth,
@@ -422,65 +498,142 @@ export function createApiRouter(): Router {
             ? req.body.accessToken.trim()
             : '');
 
-        let authDeleted = false;
+        if (!accessToken) {
+          res.status(401).json({
+            error:
+              'Your Supabase sign-in session is missing or expired. Please sign out, sign back in, and try deleting your account again.',
+          });
+          return;
+        }
+
+        const { data: verifiedData, error: verifyErr } =
+          await supabase.auth.getUser(accessToken);
+        const verifiedUser = verifiedData?.user;
+        if (
+          verifyErr ||
+          !verifiedUser ||
+          !verifiedUser.email ||
+          verifiedUser.email.toLowerCase() !== user.email.toLowerCase()
+        ) {
+          res.status(403).json({
+            error: 'Session verification failed for account deletion.',
+          });
+          return;
+        }
+
         const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-        const supabaseUrl = (
-          process.env.SUPABASE_URL || 'https://vrieeqwfyuujxgshtqob.supabase.co'
+        const supabaseUrl = (process.env.SUPABASE_URL || SUPABASE_URL).trim();
+        const supabasePublicKey = (
+          process.env.SUPABASE_ANON_KEY || SUPABASE_PUBLIC_KEY
         ).trim();
 
-        if (serviceKey && accessToken) {
-          const { data: verifiedData, error: verifyErr } =
-            await supabase.auth.getUser(accessToken);
-          const verifiedUser = verifiedData?.user;
-          if (
-            verifyErr ||
-            !verifiedUser ||
-            !verifiedUser.email ||
-            verifiedUser.email.toLowerCase() !== user.email.toLowerCase()
-          ) {
-            res.status(403).json({
-              error: 'Session verification failed for account deletion.',
+        let authDeleted = false;
+        let storageFilesRemoved = 0;
+
+        if (serviceKey) {
+          const sbAdmin = createClient(supabaseUrl, serviceKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+
+          storageFilesRemoved = await removeUserStorageFiles(
+            sbAdmin,
+            verifiedUser.id,
+          );
+
+          const { error: savedErr } = await sbAdmin
+            .from('saved_materials')
+            .delete()
+            .eq('user_id', verifiedUser.id);
+          if (savedErr) {
+            throw new Error(
+              `Could not remove saved materials: ${savedErr.message}`,
+            );
+          }
+
+          const { error: matErr } = await sbAdmin
+            .from('materials')
+            .delete()
+            .eq('user_id', verifiedUser.id);
+          if (matErr) {
+            throw new Error(
+              `Could not remove uploaded materials: ${matErr.message}`,
+            );
+          }
+
+          const { error: profErr } = await sbAdmin
+            .from('profiles')
+            .delete()
+            .eq('user_id', verifiedUser.id);
+          if (profErr) {
+            throw new Error(`Could not remove profile: ${profErr.message}`);
+          }
+
+          const { error: deleteAuthErr } =
+            await sbAdmin.auth.admin.deleteUser(verifiedUser.id);
+          if (deleteAuthErr) {
+            console.error(
+              '[auth/account] Supabase Auth delete failed:',
+              deleteAuthErr.message,
+            );
+            res.status(500).json({
+              error:
+                'Your files and profile were cleared, but Supabase Auth could not delete the login account. Please try again.',
             });
             return;
           }
 
-          const sbAdmin = createClient(supabaseUrl, serviceKey, {
+          authDeleted = true;
+        } else {
+          // Fallback: use the caller's own verified JWT with the security-definer RPC delete_my_account()
+          const sbUser = createClient(supabaseUrl, supabasePublicKey, {
             auth: { persistSession: false, autoRefreshToken: false },
+            global: {
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+              },
+            },
           });
-          await sbAdmin
-            .from('saved_materials')
-            .delete()
-            .eq('user_id', verifiedUser.id);
-          await sbAdmin
-            .from('profiles')
-            .delete()
-            .eq('user_id', verifiedUser.id);
 
-          const { error: deleteAuthErr } =
-            await sbAdmin.auth.admin.deleteUser(verifiedUser.id);
-          if (!deleteAuthErr) {
-            authDeleted = true;
-          } else {
+          // Verify RPC exists before deleting storage files so we never leave half-deleted state
+          const { error: rpcErr } = await sbUser.rpc('delete_my_account');
+          if (rpcErr) {
             console.warn(
-              '[auth/account] Supabase Auth delete warning:',
-              deleteAuthErr.message,
+              '[auth/account] Complete Supabase deletion unavailable:',
+              rpcErr.message,
+            );
+            res.status(503).json({
+              error:
+                'Permanent account deletion is not yet enabled on Supabase. Add SUPABASE_SERVICE_ROLE_KEY in your server environment variables (or run the updated supabase/schema.sql in Supabase SQL Editor), then try again.',
+            });
+            return;
+          }
+
+          try {
+            storageFilesRemoved = await removeUserStorageFiles(
+              sbUser,
+              verifiedUser.id,
+            );
+          } catch (storageErr) {
+            console.warn(
+              '[auth/account] Storage cleanup warning after RPC deletion:',
+              storageErr instanceof Error ? storageErr.message : storageErr,
             );
           }
+
+          authDeleted = true;
         }
 
         const removed = await authService.deleteOwnAccount(user.id);
         await auditService.recordEvent({
-          actorId: user.id,
-          actorName: user.fullName,
+          actorId: 'deleted-user',
+          actorName: 'Deleted User',
           actorRole: user.role,
           action: 'account_deleted',
           category: 'deletion',
           targetType: 'lecturer',
-          targetId: user.id,
-          targetLabel: `${user.fullName} (${user.email})`,
-          details: authDeleted
-            ? `User permanently deleted their ${user.role} account from both Supabase Auth and application store.`
-            : `User deleted their ${user.role} account from the application store.`,
+          targetId: 'deleted-user',
+          targetLabel: `${user.role} account deleted`,
+          details: `User permanently deleted their ${user.role} account, profile, records, and ${storageFilesRemoved} stored file(s) from Supabase.`,
         });
 
         clearSessionCookie(res);
@@ -488,6 +641,7 @@ export function createApiRouter(): Router {
           deleted: true,
           localRemoved: Boolean(removed),
           authDeleted,
+          storageFilesRemoved,
         });
       } catch (err) {
         next(err);

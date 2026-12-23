@@ -218,3 +218,30 @@ grant select on table public.courses to authenticated;
 grant select, insert, update, delete on table public.materials to authenticated;
 grant select, insert, update, delete on table public.saved_materials to authenticated;
 
+-- ----------------------------------------------------------------------------
+-- 6. Self-Service Account Deletion RPC (wipes caller from DB + auth.users)
+--    Zero parameters: strictly deletes the currently authenticated auth.uid().
+-- ----------------------------------------------------------------------------
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  caller_id uuid := auth.uid();
+begin
+  if caller_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  delete from public.saved_materials where user_id = caller_id;
+  delete from public.materials where user_id = caller_id;
+  delete from public.profiles where user_id = caller_id;
+  delete from auth.users where id = caller_id;
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+

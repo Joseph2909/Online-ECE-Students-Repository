@@ -402,37 +402,46 @@ async function initProfilePage() {
       deleteBtn.textContent = 'Deleting...';
 
       try {
-        const {
+        let {
           data: { session: sbSession },
         } = await supabase.auth.getSession();
+        if (!sbSession?.access_token) {
+          const refreshed = await supabase.auth.refreshSession();
+          sbSession = refreshed.data?.session || null;
+        }
+
         const accessToken = sbSession?.access_token || '';
         const authUserId = sbSession?.user?.id || '';
+        if (!accessToken || !authUserId) {
+          throw new Error(
+            'Your sign-in session expired. Please sign out, sign back in, and try deleting your account again.',
+          );
+        }
 
         const res = await apiRequest('/api/auth/account', {
           method: 'DELETE',
           skipAuthRedirect: true,
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
           body: {
             confirmed: true,
             accessToken,
           },
         });
 
-        if (!res.ok) {
+        if (!res.ok || res.data?.authDeleted !== true) {
           throw new Error(
-            res.data?.error || 'Could not delete your account. Please try again.',
+            res.data?.error ||
+              'Could not permanently delete your account from Supabase. Please try again.',
           );
         }
 
-        // If backend did not have service role key to cascade Auth delete, clean up user-owned profile/bookmarks directly
-        if (!res.data?.authDeleted && authUserId) {
-          await supabase
-            .from('saved_materials')
-            .delete()
-            .eq('user_id', authUserId);
-          await supabase.from('profiles').delete().eq('user_id', authUserId);
+        try {
+          await supabase.auth.signOut({ scope: 'local' });
+        } catch {
+          // User already deleted from Supabase Auth
         }
-
-        await supabase.auth.signOut();
         window.location.href = '/login?deleted=1';
       } catch (err) {
         if (deleteErrEl) {
