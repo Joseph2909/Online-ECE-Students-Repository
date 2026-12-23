@@ -9,11 +9,18 @@ const COURSES_FILE_PATH = path.join(PRIVATE_STORAGE_ROOT, 'courses.json');
 const DEFAULT_SUPABASE_URL = 'https://vrieeqwfyuujxgshtqob.supabase.co';
 
 function getSupabaseAdminClient(): SupabaseClient | null {
-  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const serviceKey = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    ''
+  ).trim();
   if (!serviceKey) {
     return null;
   }
-  const url = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim();
+  const url = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL)
+    .trim()
+    .replace(/\/rest\/v1\/?$/i, '')
+    .replace(/\/+$/, '');
   return createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

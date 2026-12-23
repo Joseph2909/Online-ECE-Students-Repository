@@ -521,8 +521,15 @@ export function createApiRouter(): Router {
           return;
         }
 
-        const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-        const supabaseUrl = (process.env.SUPABASE_URL || SUPABASE_URL).trim();
+        const serviceKey = (
+          process.env.SUPABASE_SERVICE_ROLE_KEY ||
+          process.env.SUPABASE_SECRET_KEY ||
+          ''
+        ).trim();
+        const rawSupabaseUrl = (process.env.SUPABASE_URL || SUPABASE_URL).trim();
+        const supabaseUrl = rawSupabaseUrl
+          .replace(/\/rest\/v1\/?$/i, '')
+          .replace(/\/+$/, '');
         const supabasePublicKey = (
           process.env.SUPABASE_ANON_KEY || SUPABASE_PUBLIC_KEY
         ).trim();
@@ -576,8 +583,7 @@ export function createApiRouter(): Router {
               deleteAuthErr.message,
             );
             res.status(500).json({
-              error:
-                'Your files and profile were cleared, but Supabase Auth could not delete the login account. Please try again.',
+              error: `Supabase Auth could not delete the login account: ${deleteAuthErr.message}`,
             });
             return;
           }
