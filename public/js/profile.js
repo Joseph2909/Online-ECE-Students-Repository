@@ -15,6 +15,7 @@ import {
   updateLecturerCourses,
 } from './supabaseDb.js';
 import {
+  hidePageSkeleton,
   openConfirmModal,
   openSignOutConfirmModal,
   renderGuideTip,
@@ -315,7 +316,8 @@ async function initProfilePage() {
   });
   if (!session) return;
 
-  renderProfileIdentity(session.user, session.capabilities);
+  try {
+    renderProfileIdentity(session.user, session.capabilities);
 
   const tipEl = document.getElementById('profile-guide-tip');
   if (session.user.role === 'student') {
@@ -436,7 +438,10 @@ async function initProfilePage() {
         deleteBtn.disabled = false;
         deleteBtn.textContent = 'Delete Account';
       }
-    });
+      });
+    }
+  } finally {
+    hidePageSkeleton();
   }
 }
 

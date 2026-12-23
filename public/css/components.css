@@ -1227,3 +1227,258 @@
   outline-offset: 4px;
   border-radius: var(--radius-md);
 }
+
+/* ==========================================================================
+   Flat Notebook Skeleton Loading Screen (zero harsh gradients)
+   ========================================================================== */
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton-line,
+.skel-block {
+  background-color: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  animation: skeleton-pulse 1.35s ease-in-out infinite;
+}
+
+.page-skeleton {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
+  background-color: var(--bg-canvas);
+  background-image: linear-gradient(to bottom, transparent 31px, var(--bg-notebook-line) 31px);
+  background-size: 100% 32px;
+  display: flex;
+  transition: opacity 240ms ease, visibility 240ms ease;
+}
+
+.page-skeleton.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.skel-sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  background-color: var(--bg-surface);
+  border-right: 2px solid var(--border-hairline);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.skel-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.skel-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+.skel-nav-item {
+  height: 38px;
+  width: 100%;
+}
+
+.skel-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.skel-topbar {
+  height: var(--topbar-height);
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-hairline);
+  padding: 0 var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.skel-content {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.skel-card {
+  background-color: var(--bg-surface);
+  border: 2px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--sticker-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.skel-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.skel-avatar {
+  width: 92px;
+  height: 92px;
+  border-radius: 18px;
+  flex-shrink: 0;
+}
+
+.skel-stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.skel-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.skel-kpi {
+  height: 108px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border-hairline);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.skel-kpi:nth-child(1) {
+  background-color: var(--kpi-1-bg);
+  border-color: var(--kpi-1-border);
+}
+
+.skel-kpi:nth-child(2) {
+  background-color: var(--kpi-2-bg);
+  border-color: var(--kpi-2-border);
+}
+
+.skel-kpi:nth-child(3) {
+  background-color: var(--kpi-3-bg);
+  border-color: var(--kpi-3-border);
+}
+
+.skel-kpi:nth-child(4) {
+  background-color: var(--kpi-4-bg);
+  border-color: var(--kpi-4-border);
+}
+
+.skel-row {
+  height: 44px;
+  width: 100%;
+}
+
+.skel-auth-wrap {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+}
+
+.skel-auth-card {
+  width: 100%;
+  max-width: 480px;
+}
+
+.skel-auth-art {
+  width: 100%;
+  max-width: 220px;
+  height: 132px;
+  margin: 0 auto;
+  border-radius: 18px;
+}
+
+@media (max-width: 899px) {
+  .skel-sidebar {
+    display: none;
+  }
+
+  .skel-content {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .skel-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .skel-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .skel-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .skel-avatar {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* ==========================================================================
+   Smooth Cross-Device Scroll Reveal Animations (GPU transform + opacity)
+   ========================================================================== */
+
+.scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.985);
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .skeleton-line,
+  .skel-block {
+    animation: none !important;
+  }
+}

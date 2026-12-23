@@ -667,6 +667,7 @@ export function startGuidedTour(user, { force = false } = {}) {
     appShell.setAttribute('inert', '');
     appShell.setAttribute('aria-hidden', 'true');
   }
+  hidePageSkeleton();
   document.body.classList.add('tour-locked');
 
   let index = 0;
@@ -812,4 +813,157 @@ export function startGuidedTour(user, { force = false } = {}) {
 
   renderStep();
   document.body.appendChild(overlay);
+}
+
+/* ==========================================================================
+   Page-Level Skeleton Screen & Smooth Scroll Reveal Animations
+   ========================================================================== */
+
+export function hidePageSkeleton() {
+  const skeleton = document.getElementById('page-skeleton');
+  if (!skeleton || skeleton.dataset.hiding === '1') return;
+  skeleton.dataset.hiding = '1';
+  skeleton.classList.add('is-hidden');
+  skeleton.setAttribute('aria-hidden', 'true');
+  requestAnimationFrame(revealInViewportNow);
+  setTimeout(() => {
+    skeleton.remove();
+  }, 260);
+}
+
+let revealObserver = null;
+let revealMutationObserver = null;
+
+function isReducedMotionPreferred() {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function revealElement(el) {
+  el.classList.add('is-visible');
+  if (revealObserver) {
+    revealObserver.unobserve(el);
+  }
+}
+
+function revealInViewportNow() {
+  const pending = document.querySelectorAll('.scroll-reveal:not(.is-visible)');
+  const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+  for (const el of pending) {
+    if (el.hidden) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) continue;
+    if (rect.top < vh + 24 && rect.bottom > -24) {
+      revealElement(el);
+    }
+  }
+}
+
+function registerRevealTargets(root = document) {
+  const selector = [
+    '.header-hero',
+    '.guide-tip',
+    '.surface',
+    '.kpi-cell',
+    '.saved-card',
+    '.site-footer',
+  ].join(',');
+
+  const nodes = [];
+  if (root instanceof Element && root.matches(selector)) {
+    nodes.push(root);
+  }
+  if (root.querySelectorAll) {
+    for (const el of root.querySelectorAll(selector)) {
+      nodes.push(el);
+    }
+  }
+
+  for (const el of nodes) {
+    if (el.dataset.revealBound === '1') continue;
+    el.dataset.revealBound = '1';
+
+    if (isReducedMotionPreferred() || !('IntersectionObserver' in window)) {
+      el.classList.add('scroll-reveal', 'is-visible');
+      continue;
+    }
+
+    // Light stagger for sibling cards (KPIs, saved cards)
+    if (el.classList.contains('kpi-cell') || el.classList.contains('saved-card')) {
+      const siblings = el.parentElement
+        ? Array.from(el.parentElement.children)
+        : [];
+      const siblingIdx = Math.max(0, siblings.indexOf(el));
+      const delayMs = Math.min((siblingIdx % 4) * 65, 195);
+      el.style.setProperty('--reveal-delay', `${delayMs}ms`);
+    }
+
+    el.classList.add('scroll-reveal');
+    if (revealObserver) {
+      revealObserver.observe(el);
+    }
+  }
+
+  // Trigger immediate reveal for anything already visible on screen
+  requestAnimationFrame(revealInViewportNow);
+}
+
+export function initScrollAnimations() {
+  if (typeof window === 'undefined') return;
+
+  if (!revealObserver && 'IntersectionObserver' in window && !isReducedMotionPreferred()) {
+    revealObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            revealElement(entry.target);
+          }
+        }
+      },
+      {
+        threshold: 0.06,
+        rootMargin: '0px 0px -18px 0px',
+      },
+    );
+
+    // Passive scroll & resize safety check so nothing stays hidden on quirky mobile viewports
+    window.addEventListener('scroll', revealInViewportNow, { passive: true });
+    window.addEventListener('resize', revealInViewportNow, { passive: true });
+  }
+
+  registerRevealTargets(document);
+
+  if (!revealMutationObserver && 'MutationObserver' in window) {
+    revealMutationObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node instanceof Element) {
+            registerRevealTargets(node);
+          }
+        }
+        if (
+          mutation.type === 'attributes' &&
+          mutation.attributeName === 'hidden' &&
+          mutation.target instanceof Element &&
+          !mutation.target.hidden
+        ) {
+          registerRevealTargets(mutation.target);
+        }
+      }
+    });
+
+    const container =
+      document.querySelector('.main-column') ||
+      document.querySelector('.auth-page') ||
+      document.body;
+    revealMutationObserver.observe(container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['hidden'],
+    });
+  }
 }

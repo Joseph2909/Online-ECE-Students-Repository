@@ -22,7 +22,7 @@ import {
   triggerMaterialDownload,
   updateMaterial,
 } from './supabaseDb.js';
-import { renderGuideTip } from './theme.js';
+import { hidePageSkeleton, renderGuideTip } from './theme.js';
 
 let currentSession = null;
 let cachedCourses = [];
@@ -438,7 +438,8 @@ async function initMaterialsPage() {
   });
   if (!currentSession) return;
 
-  const { user } = currentSession;
+  try {
+    const { user } = currentSession;
   const tipEl = document.getElementById('materials-guide-tip');
   if (user.role === 'student') {
     renderGuideTip(
@@ -494,8 +495,11 @@ async function initMaterialsPage() {
     loadMaterials();
   });
 
-  await initUploadSection(user);
-  await loadMaterials();
+    await initUploadSection(user);
+    await loadMaterials();
+  } finally {
+    hidePageSkeleton();
+  }
 }
 
 initMaterialsPage();

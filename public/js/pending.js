@@ -2,6 +2,8 @@ import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
 import { clearChildren, el } from './dom.js';
 import {
+  hidePageSkeleton,
+  initScrollAnimations,
   initThemeToggle,
   openSignOutConfirmModal,
   renderSiteFooter,
@@ -106,4 +108,7 @@ signoutBtn?.addEventListener('click', async () => {
 
 initThemeToggle();
 renderSiteFooter(document.querySelector('.auth-page'), { variant: 'auth' });
-loadAccountStatus();
+initScrollAnimations();
+loadAccountStatus().finally(() => {
+  hidePageSkeleton();
+});

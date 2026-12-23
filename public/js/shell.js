@@ -13,6 +13,7 @@ import {
   triggerMaterialDownload,
 } from './supabaseDb.js';
 import {
+  initScrollAnimations,
   initThemeToggle,
   openSignOutConfirmModal,
   renderSiteFooter,
@@ -202,6 +203,7 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
   document.documentElement.setAttribute('data-role', user.role);
   initThemeToggle();
   renderSiteFooter(document.querySelector('.main-column'), { variant: 'app' });
+  initScrollAnimations();
 
   const sidebar = document.getElementById('app-sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');

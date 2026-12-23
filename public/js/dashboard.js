@@ -24,7 +24,7 @@ import {
   triggerMaterialDownload,
   updateMaterial,
 } from './supabaseDb.js';
-import { renderGuideTip } from './theme.js';
+import { hidePageSkeleton, renderGuideTip } from './theme.js';
 
 const STUDENT_VIEW_KEY = 'iuo_ece_student_view_mode';
 
@@ -948,7 +948,8 @@ async function initDashboard() {
   });
   if (!activeSession) return;
 
-  const { user, capabilities } = activeSession;
+  try {
+    const { user, capabilities } = activeSession;
 
   const titleEl = document.getElementById('dashboard-heading');
   const subtitleEl = document.getElementById('dashboard-subheading');
@@ -1178,7 +1179,10 @@ async function initDashboard() {
     adminAuditSection?.remove();
   }
 
-  await refreshAllDashboardData();
+    await refreshAllDashboardData();
+  } finally {
+    hidePageSkeleton();
+  }
 }
 
 async function handleLecturerDecision(lec, accountStatus) {

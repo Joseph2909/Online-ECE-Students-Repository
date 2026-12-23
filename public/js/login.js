@@ -1,7 +1,13 @@
 import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
 import { clearChildren, el } from './dom.js';
-import { initPasswordToggles, initThemeToggle, renderSiteFooter } from './theme.js';
+import {
+  hidePageSkeleton,
+  initPasswordToggles,
+  initScrollAnimations,
+  initThemeToggle,
+  renderSiteFooter,
+} from './theme.js';
 
 const tabSignIn = document.getElementById('tab-signin');
 const tabRegister = document.getElementById('tab-register');
@@ -316,6 +322,8 @@ async function checkExistingSession() {
 initThemeToggle();
 initPasswordToggles();
 renderSiteFooter(document.querySelector('.auth-page'), { variant: 'auth' });
+initScrollAnimations();
 applyPostSignupState();
-checkExistingSession();
-loadCourseCatalog();
+Promise.allSettled([checkExistingSession(), loadCourseCatalog()]).finally(() => {
+  hidePageSkeleton();
+});
