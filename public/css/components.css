@@ -1,9 +1,10 @@
-/* Single-elevation flat surfaces */
+/* Playful flat study-notebook surfaces (zero gradients) */
 .surface {
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
+  border: 2px solid var(--border-hairline);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
+  box-shadow: var(--sticker-shadow);
 }
 
 .surface-compact {
@@ -20,30 +21,52 @@
 }
 
 .section-title {
-  font-size: 16px;
+  display: inline-block;
+  font-size: 17px;
   font-weight: 600;
   color: var(--text-primary);
+  padding: 0 4px;
+  border-radius: 5px;
+  background-color: var(--hl-lavender);
+}
+
+.surface:nth-of-type(even) .section-title {
+  background-color: var(--hl-mint);
+}
+
+.surface:nth-of-type(3n) .section-title {
+  background-color: var(--hl-sky);
+}
+
+.modal-header .section-title {
+  background-color: var(--hl-yellow);
+}
+
+.danger-zone .section-title {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger);
 }
 
 .section-caption {
   font-size: 13px;
   color: var(--text-secondary);
-  margin-top: 2px;
+  margin-top: 6px;
 }
 
-/* Dismissible instruction guide strip (flat, calm, zero thick left bar) */
+/* Quiet dismissible sticky-note tip strip (shown on revisits) */
 .guide-tip {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   padding: 12px 16px;
-  border: 1px solid var(--tip-border);
+  border: 2px solid var(--tip-border);
   border-radius: var(--radius-md);
   background-color: var(--tip-bg);
   color: var(--tip-text);
   font-size: 13px;
   line-height: 1.5;
+  box-shadow: var(--sticker-shadow-sm);
 }
 
 .guide-tip-body {
@@ -54,7 +77,8 @@
 }
 
 .guide-tip-label {
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 600;
   color: var(--tip-label);
   flex-shrink: 0;
   white-space: nowrap;
@@ -64,14 +88,21 @@
   color: var(--tip-text);
 }
 
+.guide-tip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
 .guide-tip-dismiss {
-  border: 1px solid var(--tip-border);
+  border: 1.5px solid var(--tip-border);
   background-color: var(--bg-surface);
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
   padding: 4px 10px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
@@ -92,11 +123,11 @@
   padding: 8px 16px;
   min-height: 36px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
+  border: 2px solid var(--border-hairline);
   background-color: var(--bg-surface);
   color: var(--text-primary);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
   flex-shrink: 0;
@@ -211,69 +242,54 @@
   font-weight: 600;
 }
 
-/* KPI Metric Strip */
+/* KPI Metric Strip — colorful flat study-note stickers */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-:root:not([data-role='student']) .kpi-grid {
-  gap: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  background-color: var(--bg-surface);
-  overflow: hidden;
+  gap: var(--space-4);
 }
 
 .kpi-cell {
   padding: var(--space-5);
-  background-color: var(--bg-surface);
-  border-right: 1px solid var(--border-hairline);
-}
-
-:root:not([data-role='student']) .kpi-cell:last-child {
-  border-right: 0;
-}
-
-:root[data-role='student'] .kpi-cell {
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-hairline);
+  border: 2px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+  box-shadow: var(--sticker-shadow-sm);
 }
 
-:root[data-role='student'] .kpi-cell:nth-child(1) {
+.kpi-cell:nth-child(1) {
   background-color: var(--kpi-1-bg);
   border-color: var(--kpi-1-border);
 }
 
-:root[data-role='student'] .kpi-cell:nth-child(1) .kpi-label {
+.kpi-cell:nth-child(1) .kpi-label {
   color: var(--kpi-1-label);
 }
 
-:root[data-role='student'] .kpi-cell:nth-child(2) {
+.kpi-cell:nth-child(2) {
   background-color: var(--kpi-2-bg);
   border-color: var(--kpi-2-border);
 }
 
-:root[data-role='student'] .kpi-cell:nth-child(2) .kpi-label {
+.kpi-cell:nth-child(2) .kpi-label {
   color: var(--kpi-2-label);
 }
 
-:root[data-role='student'] .kpi-cell:nth-child(3) {
+.kpi-cell:nth-child(3) {
   background-color: var(--kpi-3-bg);
   border-color: var(--kpi-3-border);
 }
 
-:root[data-role='student'] .kpi-cell:nth-child(3) .kpi-label {
+.kpi-cell:nth-child(3) .kpi-label {
   color: var(--kpi-3-label);
 }
 
-:root[data-role='student'] .kpi-cell:nth-child(4) {
+.kpi-cell:nth-child(4) {
   background-color: var(--kpi-4-bg);
   border-color: var(--kpi-4-border);
 }
 
-:root[data-role='student'] .kpi-cell:nth-child(4) .kpi-label {
+.kpi-cell:nth-child(4) .kpi-label {
   color: var(--kpi-4-label);
 }
 
@@ -303,28 +319,11 @@
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  :root:not([data-role='student']) .kpi-cell:nth-child(2n) {
-    border-right: 0;
-  }
-
-  :root:not([data-role='student']) .kpi-cell:nth-child(-n + 2) {
-    border-bottom: 1px solid var(--border-hairline);
-  }
 }
 
 @media (max-width: 520px) {
   .kpi-grid {
     grid-template-columns: 1fr;
-  }
-
-  :root:not([data-role='student']) .kpi-cell {
-    border-right: 0;
-    border-bottom: 1px solid var(--border-hairline);
-  }
-
-  :root:not([data-role='student']) .kpi-cell:last-child {
-    border-bottom: 0;
   }
 }
 
@@ -827,11 +826,6 @@
   font-weight: 600;
 }
 
-.site-footer-title {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
 .site-footer-links {
   display: flex;
   flex-wrap: wrap;
@@ -883,4 +877,353 @@
   .site-footer-auth .site-footer-inner {
     align-items: center;
   }
+}
+
+/* Playful Study-Notebook Sticker Illustrations */
+.header-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  background-color: var(--bg-surface);
+  border: 2px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--sticker-shadow);
+}
+
+.header-hero-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.header-hero-copy {
+  min-width: 0;
+}
+
+.header-hero-copy .page-title {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background-color: var(--hl-yellow);
+}
+
+.sticker-img-wrap {
+  width: 96px;
+  height: 96px;
+  border-radius: 18px;
+  background-color: #ffffff;
+  border: 2px solid var(--border-hairline);
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--sticker-shadow-sm);
+}
+
+.sticker-img-wrap-wide {
+  width: 120px;
+  height: 90px;
+}
+
+.sticker-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.auth-illustration-wrap {
+  width: 100%;
+  max-width: 240px;
+  margin: 0 auto var(--space-4);
+  background-color: #ffffff;
+  border: 2px solid var(--border-hairline);
+  border-radius: 18px;
+  padding: 8px;
+  box-shadow: var(--sticker-shadow-sm);
+}
+
+.auth-illustration-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+@media (max-width: 600px) {
+  .header-hero {
+    padding: var(--space-4);
+  }
+
+  .header-hero-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .sticker-img-wrap {
+    width: 80px;
+    height: 80px;
+  }
+
+  .sticker-img-wrap-wide {
+    width: 108px;
+    height: 80px;
+  }
+}
+
+/* Danger Zone Card on Profile */
+.danger-zone {
+  border-color: var(--status-danger-border);
+  background-color: var(--status-danger-bg);
+}
+
+.danger-zone-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.danger-zone-copy {
+  font-size: 13px;
+  color: var(--text-secondary);
+  max-width: 58ch;
+}
+
+/* Shared Confirmation Dialog (Sign Out & Account Deletion) */
+.confirm-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background-color: var(--overlay-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.confirm-modal-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--bg-surface);
+  border: 2px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--sticker-shadow);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.confirm-modal-card.is-danger {
+  border-color: var(--status-danger-border);
+}
+
+.confirm-modal-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.confirm-modal-card.is-danger .confirm-modal-title {
+  color: var(--status-danger);
+}
+
+.confirm-modal-message {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.confirm-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Blocking First-Time Guided Tutorial Overlay */
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: var(--overlay-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  pointer-events: auto;
+}
+
+.tour-card {
+  width: 100%;
+  max-width: 520px;
+  background-color: var(--bg-surface);
+  border: 2.5px solid var(--border-strong);
+  border-radius: 22px;
+  box-shadow: 5px 5px 0 rgba(15, 23, 42, 0.25);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  position: relative;
+}
+
+.tour-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tour-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--hl-lavender);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tour-skip-btn {
+  border: 1.5px solid var(--border-hairline);
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tour-skip-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tour-art-wrap {
+  width: 100%;
+  max-width: 210px;
+  height: 150px;
+  margin: 0 auto;
+  background-color: #ffffff;
+  border: 2px solid var(--border-hairline);
+  border-radius: 18px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--sticker-shadow-sm);
+}
+
+.tour-art-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.tour-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.tour-title span {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background-color: var(--hl-yellow);
+}
+
+.tour-description {
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.tour-bullets {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6);
+  background-color: var(--bg-subtle);
+  border: 1.5px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+}
+
+.tour-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tour-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--border-hairline);
+  transition: width var(--transition-fast), background-color var(--transition-fast);
+}
+
+.tour-dot.is-active {
+  width: 22px;
+  background-color: var(--accent);
+}
+
+.tour-nav-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tour-replay-btn {
+  border: 1.5px solid var(--border-hairline);
+  background-color: var(--hl-sky);
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tour-replay-btn:hover {
+  border-color: var(--border-strong);
+}
+
+/* Soft notebook highlight for targeted element during tour */
+.tour-highlight {
+  position: relative;
+  z-index: 10000 !important;
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
 }

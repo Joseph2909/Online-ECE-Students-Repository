@@ -1,7 +1,11 @@
 import { supabase } from '/src/supabaseClient.js';
 import { apiRequest } from './api.js';
 import { clearChildren, el } from './dom.js';
-import { initThemeToggle, renderSiteFooter } from './theme.js';
+import {
+  initThemeToggle,
+  openSignOutConfirmModal,
+  renderSiteFooter,
+} from './theme.js';
 
 const headingEl = document.getElementById('status-heading');
 const noticeEl = document.getElementById('status-notice');
@@ -91,6 +95,8 @@ async function loadAccountStatus() {
 
 refreshBtn?.addEventListener('click', loadAccountStatus);
 signoutBtn?.addEventListener('click', async () => {
+  const confirmed = await openSignOutConfirmModal();
+  if (!confirmed) return;
   await Promise.all([
     supabase.auth.signOut(),
     apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }),

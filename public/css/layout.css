@@ -11,7 +11,7 @@
   bottom: 0;
   width: var(--sidebar-width);
   background-color: var(--bg-surface);
-  border-right: 1px solid var(--border-hairline);
+  border-right: 2px solid var(--border-hairline);
   display: flex;
   flex-direction: column;
   z-index: 40;

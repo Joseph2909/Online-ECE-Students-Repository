@@ -125,6 +125,7 @@ export type AuditAction =
   | 'lecturer_approved'
   | 'lecturer_rejected'
   | 'lecturer_deleted'
+  | 'account_deleted'
   | 'course_added'
   | 'course_removed'
   | 'material_approved'
@@ -221,6 +222,7 @@ export interface AuthService {
     assignedCourses: string[],
   ): Promise<PublicUser | null>;
   deleteLecturerAccount(userId: string): Promise<PublicUser | null>;
+  deleteOwnAccount(userId: string): Promise<PublicUser | null>;
   getUserById(userId: string): Promise<PublicUser | null>;
   toPublicUser(user: UserRecord): PublicUser;
 }

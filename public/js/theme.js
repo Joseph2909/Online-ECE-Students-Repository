@@ -242,7 +242,6 @@ export function renderGuideTip(containerEl, tipId, text) {
 
 const CREATOR_INFO = {
   name: 'Omoruyi Enosagie Joseph',
-  title: 'President of ECESA 2026/2027 Session',
   links: [
     {
       id: 'github',
@@ -358,12 +357,7 @@ export function renderSiteFooter(parentEl, { variant = 'app' } = {}) {
   strong.textContent = CREATOR_INFO.name;
   builtBy.appendChild(strong);
 
-  const titleEl = document.createElement('div');
-  titleEl.className = 'site-footer-title';
-  titleEl.textContent = CREATOR_INFO.title;
-
   credit.appendChild(builtBy);
-  credit.appendChild(titleEl);
 
   const nav = document.createElement('nav');
   nav.className = 'site-footer-links';
@@ -389,4 +383,433 @@ export function renderSiteFooter(parentEl, { variant = 'app' } = {}) {
   footer.appendChild(inner);
   parentEl.appendChild(footer);
   return footer;
+}
+
+/* ==========================================================================
+   Confirmation Modals (Sign Out & Account Deletion)
+   ========================================================================== */
+
+export function openConfirmModal({
+  title = 'Please Confirm',
+  message = '',
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  danger = false,
+  allowBackdropClose = true,
+} = {}) {
+  return new Promise((resolve) => {
+    const existing = document.getElementById('app-confirm-modal');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'app-confirm-modal';
+    overlay.className = 'confirm-modal-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'app-confirm-title');
+
+    const card = document.createElement('div');
+    card.className = `confirm-modal-card${danger ? ' is-danger' : ''}`;
+
+    const titleEl = document.createElement('h3');
+    titleEl.id = 'app-confirm-title';
+    titleEl.className = 'confirm-modal-title';
+    titleEl.textContent = title;
+
+    const msgEl = document.createElement('p');
+    msgEl.className = 'confirm-modal-message';
+    msgEl.textContent = message;
+
+    const actions = document.createElement('div');
+    actions.className = 'confirm-modal-actions';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn';
+    cancelBtn.textContent = cancelLabel;
+
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
+    confirmBtn.className = danger ? 'btn btn-danger' : 'btn btn-primary';
+    confirmBtn.textContent = confirmLabel;
+
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener('keydown', onKeyDown);
+      overlay.remove();
+      resolve(value);
+    };
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && allowBackdropClose) {
+        finish(false);
+      }
+    };
+
+    cancelBtn.addEventListener('click', () => finish(false));
+    confirmBtn.addEventListener('click', () => finish(true));
+    if (allowBackdropClose) {
+      overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) finish(false);
+      });
+    }
+    document.addEventListener('keydown', onKeyDown);
+
+    actions.appendChild(cancelBtn);
+    actions.appendChild(confirmBtn);
+    card.appendChild(titleEl);
+    card.appendChild(msgEl);
+    card.appendChild(actions);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    cancelBtn.focus();
+  });
+}
+
+export function openSignOutConfirmModal() {
+  return openConfirmModal({
+    title: 'Sign Out?',
+    message:
+      'Are you sure you want to sign out of your IUO ECE Repository account?',
+    confirmLabel: 'Yes, Sign Out',
+    cancelLabel: 'Stay Signed In',
+    danger: false,
+  });
+}
+
+/* ==========================================================================
+   Blocking First-Time Interactive Guided Tutorial Tour
+   ========================================================================== */
+
+const TOUR_STORAGE_PREFIX = 'iuo_ece_tour_done_v1_';
+
+function getTourStorageKey(user) {
+  const idPart = (user?.id || user?.email || 'guest').toLowerCase();
+  return `${TOUR_STORAGE_PREFIX}${idPart}`;
+}
+
+export function hasCompletedTour(user) {
+  try {
+    return localStorage.getItem(getTourStorageKey(user)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markTourCompleted(user) {
+  try {
+    localStorage.setItem(getTourStorageKey(user), '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getTourStepsForRole(role) {
+  if (role === 'lecturer') {
+    return [
+      {
+        title: 'Welcome, Lecturer!',
+        image: '/assets/images/hero-study-bot.jpg',
+        alt: 'Friendly study mascot waving with notebooks',
+        description:
+          'This quick walkthrough shows where everything lives so you can upload and manage your course materials effortlessly.',
+        bullets: [
+          'Use the left menu to switch between Dashboard, Materials, and Profile.',
+          'Toggle Light or Dark mode anytime from the top bar.',
+        ],
+      },
+      {
+        title: 'Pick the Courses You Teach',
+        image: '/assets/images/profile-badge.jpg',
+        alt: 'Lecturer ID badge illustration',
+        description:
+          'Head to your Profile page first and check every course you teach so they appear in your upload menu.',
+        bullets: [
+          'Only courses assigned to you will accept uploads.',
+          'Update your course list anytime on Profile.',
+        ],
+      },
+      {
+        title: 'Upload & Manage Materials',
+        image: '/assets/images/ece-books.jpg',
+        alt: 'Stack of pastel engineering textbooks and highlighter',
+        description:
+          'Upload Lecture Notes, Past Questions, Marking Schemes, and Results in PDF, PPTX, DOCX, EPUB, or Excel formats.',
+        bullets: [
+          'Past questions need approval before students can see them.',
+          'Marking schemes and results stay private from students.',
+        ],
+      },
+      {
+        title: 'Approve & Track from Dashboard',
+        image: '/assets/images/auth-welcome.jpg',
+        alt: 'Open engineering notebook with sparkles',
+        description:
+          'Your Dashboard summarizes your uploads and lists pending past questions awaiting your review.',
+        bullets: [
+          'Edit, approve, reject, or delete files in one click.',
+          'Quiet sticky-note tips stay on each page if you need a refresher.',
+        ],
+      },
+    ];
+  }
+
+  if (role === 'admin') {
+    return [
+      {
+        title: 'Welcome, Administrator!',
+        image: '/assets/images/hero-study-bot.jpg',
+        alt: 'Friendly study mascot waving with notebooks',
+        description:
+          'Here is a quick tour of your departmental control hub for managing lecturers, courses, and repository quality.',
+        bullets: [
+          'Navigate between Dashboard, Materials, and Profile using the sidebar.',
+          'Switch Light and Dark modes anytime from the top bar.',
+        ],
+      },
+      {
+        title: 'Review Lecturer Accounts',
+        image: '/assets/images/profile-badge.jpg',
+        alt: 'Badge illustration',
+        description:
+          'Approve or decline new lecturer registrations from your Dashboard before they can upload to the repository.',
+        bullets: [
+          'Inspect each lecturer’s uploads right from the accounts table.',
+          'Deleting a lecturer preserves their files as "former lecturer".',
+        ],
+      },
+      {
+        title: 'Manage ECE Courses',
+        image: '/assets/images/ece-books.jpg',
+        alt: 'Stack of pastel engineering textbooks and highlighter',
+        description:
+          'Add or remove 100L–500L courses directly from Dashboard — changes sync everywhere right away.',
+        bullets: [
+          'Keep course codes accurate (e.g. ECE 301).',
+          'Use Materials to browse, edit, hide, or remove notes & past questions.',
+        ],
+      },
+      {
+        title: 'Track Repository Activity',
+        image: '/assets/images/auth-welcome.jpg',
+        alt: 'Open engineering notebook with sparkles',
+        description:
+          'Check the Repository Activity Log on your Dashboard to monitor approvals, deletions, and restricted-file access.',
+        bullets: [
+          'Marking schemes and results remain view-only for audit safety.',
+          'You can replay this tour anytime from your Profile page.',
+        ],
+      },
+    ];
+  }
+
+  // Student (default)
+  return [
+    {
+      title: 'Welcome to Your Study Hub!',
+      image: '/assets/images/hero-study-bot.jpg',
+      alt: 'Friendly ECE study mascot waving with notebooks',
+      description:
+        'Everything for your Electrical & Computer Engineering courses is organized here. Let’s take a quick 30-second tour before you begin!',
+      bullets: [
+        'Use the left menu to move between Dashboard, Materials, and Profile.',
+        'Switch between Light and Dark mode anytime in the top right.',
+      ],
+    },
+    {
+      title: 'Find Notes & Past Questions',
+      image: '/assets/images/ece-books.jpg',
+      alt: 'Pastel engineering textbooks, highlighter, and notebook',
+      description:
+        'Open Materials to browse lecture notes, slides, and approved past questions from 100L to 500L.',
+      bullets: [
+        'Filter by course code, level, semester, or content type.',
+        'Click View to read PDFs right in the browser or Download to keep a copy.',
+      ],
+    },
+    {
+      title: 'Bookmark to Your Dashboard',
+      image: '/assets/images/auth-welcome.jpg',
+      alt: 'Open spiral notebook with paper planes and sparkles',
+      description:
+        'Tap "Save to Dashboard" on any material so it stays pinned right on your home screen for fast exam revision.',
+      bullets: [
+        'Toggle between Grid View and List View on your Dashboard.',
+        'Removing a saved file only unbookmarks it for your account.',
+      ],
+    },
+    {
+      title: 'Check Your Profile Anytime',
+      image: '/assets/images/profile-badge.jpg',
+      alt: 'Student ID badge illustration',
+      description:
+        'Visit Profile to check your department, matric number, level, and saved study list — or replay this tour anytime.',
+      bullets: [
+        'After this tour, you’ll see gentle sticky-note tips you can dismiss.',
+        'You are all set — happy studying!',
+      ],
+    },
+  ];
+}
+
+export function startGuidedTour(user, { force = false } = {}) {
+  if (!user) return;
+  if (!force && hasCompletedTour(user)) return;
+  if (document.getElementById('guided-tour-overlay')) return;
+
+  const steps = getTourStepsForRole(user.role);
+  if (steps.length === 0) return;
+
+  const appShell = document.querySelector('.app-shell');
+  if (appShell) {
+    appShell.setAttribute('inert', '');
+    appShell.setAttribute('aria-hidden', 'true');
+  }
+  document.body.classList.add('tour-locked');
+
+  let index = 0;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'guided-tour-overlay';
+  overlay.className = 'tour-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'tour-step-title');
+
+  // Block interactions outside the tour card completely (no backdrop close, no Escape)
+  overlay.addEventListener('click', (event) => {
+    if (event.target === overlay) {
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  });
+
+  const blockKeys = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  document.addEventListener('keydown', blockKeys, true);
+
+  const card = document.createElement('div');
+  card.className = 'tour-card';
+  overlay.appendChild(card);
+
+  const closeTour = () => {
+    markTourCompleted(user);
+    document.removeEventListener('keydown', blockKeys, true);
+    document.body.classList.remove('tour-locked');
+    if (appShell) {
+      appShell.removeAttribute('inert');
+      appShell.removeAttribute('aria-hidden');
+    }
+    overlay.remove();
+  };
+
+  const renderStep = () => {
+    const step = steps[index];
+    const isLast = index === steps.length - 1;
+    card.textContent = '';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'tour-top-row';
+
+    const badge = document.createElement('span');
+    badge.className = 'tour-step-badge';
+    badge.textContent = `Tutorial · Step ${index + 1} of ${steps.length}`;
+
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.className = 'tour-skip-btn';
+    skipBtn.textContent = 'Skip';
+    skipBtn.addEventListener('click', closeTour);
+
+    topRow.appendChild(badge);
+    topRow.appendChild(skipBtn);
+
+    const artWrap = document.createElement('div');
+    artWrap.className = 'tour-art-wrap';
+    const img = document.createElement('img');
+    img.src = step.image;
+    img.alt = step.alt;
+    artWrap.appendChild(img);
+
+    const title = document.createElement('h2');
+    title.id = 'tour-step-title';
+    title.className = 'tour-title';
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = step.title;
+    title.appendChild(titleSpan);
+
+    const desc = document.createElement('p');
+    desc.className = 'tour-description';
+    desc.textContent = step.description;
+
+    const list = document.createElement('ul');
+    list.className = 'tour-bullets';
+    for (const bullet of step.bullets) {
+      const li = document.createElement('li');
+      li.textContent = bullet;
+      list.appendChild(li);
+    }
+
+    const footer = document.createElement('div');
+    footer.className = 'tour-footer';
+
+    const dots = document.createElement('div');
+    dots.className = 'tour-dots';
+    dots.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < steps.length; i += 1) {
+      const dot = document.createElement('span');
+      dot.className = `tour-dot${i === index ? ' is-active' : ''}`;
+      dots.appendChild(dot);
+    }
+
+    const navBtns = document.createElement('div');
+    navBtns.className = 'tour-nav-btns';
+
+    if (index > 0) {
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'btn btn-sm';
+      backBtn.textContent = 'Back';
+      backBtn.addEventListener('click', () => {
+        index -= 1;
+        renderStep();
+      });
+      navBtns.appendChild(backBtn);
+    }
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'btn btn-primary btn-sm';
+    nextBtn.textContent = isLast ? 'Start Exploring' : 'Next';
+    nextBtn.addEventListener('click', () => {
+      if (isLast) {
+        closeTour();
+      } else {
+        index += 1;
+        renderStep();
+      }
+    });
+    navBtns.appendChild(nextBtn);
+
+    footer.appendChild(dots);
+    footer.appendChild(navBtns);
+
+    card.appendChild(topRow);
+    card.appendChild(artWrap);
+    card.appendChild(title);
+    card.appendChild(desc);
+    card.appendChild(list);
+    card.appendChild(footer);
+
+    nextBtn.focus();
+  };
+
+  renderStep();
+  document.body.appendChild(overlay);
 }

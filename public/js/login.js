@@ -96,7 +96,7 @@ function setSignUpRole(role) {
   }
   if (regIdInput) {
     regIdInput.placeholder = isStudent
-      ? 'IUO/ENG/ECE/24/019'
+      ? '12/345678/ENG'
       : 'IUO/STAFF/ECE/044';
   }
   if (regRoleNote) {
@@ -276,6 +276,15 @@ function applyPostSignupState() {
   const loginEmailInput = document.getElementById('login-email');
   if (loginEmailInput && prefilledEmail) {
     loginEmailInput.value = prefilledEmail;
+  }
+
+  const isDeleted = params.get('deleted') === '1';
+
+  if (isDeleted) {
+    showFeedback(
+      'Your account has been permanently deleted.',
+      false,
+    );
   }
 
   if (isRegistered) {

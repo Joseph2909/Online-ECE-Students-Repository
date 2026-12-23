@@ -29,7 +29,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Public+Sans:wght@400;500;600&display=swap"
     />
     <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/layout.css" />
@@ -94,16 +94,29 @@
         </header>
 
         <main class="content-container">
-          <div class="page-header">
-            <div>
-              <h1 class="page-title">Academic Profile</h1>
-              <p class="page-subtitle">
-                Your account details, department, and saved materials or assigned courses.
-              </p>
+          <div class="header-hero">
+            <div class="header-hero-main">
+              <div class="sticker-img-wrap">
+                <img
+                  src="/assets/images/profile-badge.jpg"
+                  alt="Pastel student and lecturer ID badge illustration"
+                />
+              </div>
+              <div class="header-hero-copy">
+                <h1 class="page-title">Academic Profile</h1>
+                <p class="page-subtitle">
+                  Your account details, department, and saved materials or assigned courses.
+                </p>
+              </div>
             </div>
-            <button id="profile-signout-btn" type="button" class="btn">
-              Sign Out
-            </button>
+            <div class="action-row">
+              <button id="profile-replay-tour-btn" type="button" class="tour-replay-btn">
+                Replay Tour
+              </button>
+              <button id="profile-signout-btn" type="button" class="btn">
+                Sign Out
+              </button>
+            </div>
           </div>
 
           <div id="profile-guide-tip" class="guide-tip" hidden></div>
@@ -128,6 +141,30 @@
             </div>
 
             <div id="profile-scope-body"></div>
+          </section>
+
+          <section
+            id="delete-account-section"
+            class="surface danger-zone"
+            hidden
+            aria-labelledby="delete-account-title"
+          >
+            <div class="danger-zone-row">
+              <div>
+                <h2 id="delete-account-title" class="section-title">Delete Account</h2>
+                <p class="danger-zone-copy" style="margin-top: 8px">
+                  Permanently remove your account and personal profile details from the repository. This action cannot be undone.
+                </p>
+              </div>
+              <button
+                id="profile-delete-account-btn"
+                type="button"
+                class="btn btn-danger"
+              >
+                Delete Account
+              </button>
+            </div>
+            <p id="delete-account-error" class="cell-meta state-danger" role="alert" hidden style="margin-top: 12px"></p>
           </section>
         </main>
       </div>

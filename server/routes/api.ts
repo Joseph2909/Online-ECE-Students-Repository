@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
+import { createClient } from '@supabase/supabase-js';
 import multer from 'multer';
 import {
   clearSessionCookie,
@@ -389,6 +390,110 @@ export function createApiRouter(): Router {
       capabilities: getRoleCapabilities(user),
     });
   });
+
+  router.delete(
+    '/auth/account',
+    requireAuth,
+    requireSameOrigin,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const user = req.user!;
+        if (user.role === 'admin' || user.id === 'user-admin-env') {
+          res.status(403).json({
+            error: 'The departmental administrator account cannot be deleted from here.',
+          });
+          return;
+        }
+
+        if (req.body?.confirmed !== true) {
+          res.status(400).json({
+            error: 'Account deletion must be confirmed before proceeding.',
+          });
+          return;
+        }
+
+        const authHeader = req.get('authorization') || '';
+        const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+          ? authHeader.slice(7).trim()
+          : '';
+        const accessToken =
+          bearerToken ||
+          (typeof req.body?.accessToken === 'string'
+            ? req.body.accessToken.trim()
+            : '');
+
+        let authDeleted = false;
+        const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+        const supabaseUrl = (
+          process.env.SUPABASE_URL || 'https://vrieeqwfyuujxgshtqob.supabase.co'
+        ).trim();
+
+        if (serviceKey && accessToken) {
+          const { data: verifiedData, error: verifyErr } =
+            await supabase.auth.getUser(accessToken);
+          const verifiedUser = verifiedData?.user;
+          if (
+            verifyErr ||
+            !verifiedUser ||
+            !verifiedUser.email ||
+            verifiedUser.email.toLowerCase() !== user.email.toLowerCase()
+          ) {
+            res.status(403).json({
+              error: 'Session verification failed for account deletion.',
+            });
+            return;
+          }
+
+          const sbAdmin = createClient(supabaseUrl, serviceKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+          await sbAdmin
+            .from('saved_materials')
+            .delete()
+            .eq('user_id', verifiedUser.id);
+          await sbAdmin
+            .from('profiles')
+            .delete()
+            .eq('user_id', verifiedUser.id);
+
+          const { error: deleteAuthErr } =
+            await sbAdmin.auth.admin.deleteUser(verifiedUser.id);
+          if (!deleteAuthErr) {
+            authDeleted = true;
+          } else {
+            console.warn(
+              '[auth/account] Supabase Auth delete warning:',
+              deleteAuthErr.message,
+            );
+          }
+        }
+
+        const removed = await authService.deleteOwnAccount(user.id);
+        await auditService.recordEvent({
+          actorId: user.id,
+          actorName: user.fullName,
+          actorRole: user.role,
+          action: 'account_deleted',
+          category: 'deletion',
+          targetType: 'lecturer',
+          targetId: user.id,
+          targetLabel: `${user.fullName} (${user.email})`,
+          details: authDeleted
+            ? `User permanently deleted their ${user.role} account from both Supabase Auth and application store.`
+            : `User deleted their ${user.role} account from the application store.`,
+        });
+
+        clearSessionCookie(res);
+        res.json({
+          deleted: true,
+          localRemoved: Boolean(removed),
+          authDeleted,
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   /* --------------------------- Admin Lecturer Review --------------------- */
 

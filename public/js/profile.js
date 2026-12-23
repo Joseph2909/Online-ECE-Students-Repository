@@ -14,7 +14,12 @@ import {
   triggerMaterialDownload,
   updateLecturerCourses,
 } from './supabaseDb.js';
-import { renderGuideTip } from './theme.js';
+import {
+  openConfirmModal,
+  openSignOutConfirmModal,
+  renderGuideTip,
+  startGuidedTour,
+} from './theme.js';
 
 function renderProfileIdentity(user, capabilities) {
   const kvGrid = document.getElementById('profile-kv-grid');
@@ -335,14 +340,104 @@ async function initProfilePage() {
 
   await renderRoleScopeSection(session.user);
 
+  const replayTourBtn = document.getElementById('profile-replay-tour-btn');
+  replayTourBtn?.addEventListener('click', () => {
+    startGuidedTour(session.user, { force: true });
+  });
+
   const signoutBtn = document.getElementById('profile-signout-btn');
   signoutBtn?.addEventListener('click', async () => {
+    const confirmed = await openSignOutConfirmModal();
+    if (!confirmed) return;
     await Promise.all([
       supabase.auth.signOut(),
       apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }),
     ]);
     window.location.href = '/login';
   });
+
+  const deleteSection = document.getElementById('delete-account-section');
+  const deleteBtn = document.getElementById('profile-delete-account-btn');
+  const deleteErrEl = document.getElementById('delete-account-error');
+
+  if (deleteSection && session.user.role !== 'admin') {
+    deleteSection.hidden = false;
+    deleteBtn?.addEventListener('click', async () => {
+      if (deleteErrEl) {
+        deleteErrEl.hidden = true;
+        deleteErrEl.textContent = '';
+      }
+
+      const firstConfirm = await openConfirmModal({
+        title: 'Delete Account',
+        message: 'Are you sure you want to Delete your account?',
+        confirmLabel: 'Yes, Continue',
+        cancelLabel: 'Cancel',
+        danger: true,
+        allowBackdropClose: false,
+      });
+      if (!firstConfirm) return;
+
+      const secondConfirm = await openConfirmModal({
+        title: 'Final Confirmation',
+        message:
+          'Are you REALLY sure this is what you want to do? You would lose your account.',
+        confirmLabel: 'Yes, Delete My Account',
+        cancelLabel: 'Keep My Account',
+        danger: true,
+        allowBackdropClose: false,
+      });
+      if (!secondConfirm) return;
+
+      deleteBtn.disabled = true;
+      deleteBtn.textContent = 'Deleting...';
+
+      try {
+        const {
+          data: { session: sbSession },
+        } = await supabase.auth.getSession();
+        const accessToken = sbSession?.access_token || '';
+        const authUserId = sbSession?.user?.id || '';
+
+        const res = await apiRequest('/api/auth/account', {
+          method: 'DELETE',
+          skipAuthRedirect: true,
+          body: {
+            confirmed: true,
+            accessToken,
+          },
+        });
+
+        if (!res.ok) {
+          throw new Error(
+            res.data?.error || 'Could not delete your account. Please try again.',
+          );
+        }
+
+        // If backend did not have service role key to cascade Auth delete, clean up user-owned profile/bookmarks directly
+        if (!res.data?.authDeleted && authUserId) {
+          await supabase
+            .from('saved_materials')
+            .delete()
+            .eq('user_id', authUserId);
+          await supabase.from('profiles').delete().eq('user_id', authUserId);
+        }
+
+        await supabase.auth.signOut();
+        window.location.href = '/login?deleted=1';
+      } catch (err) {
+        if (deleteErrEl) {
+          deleteErrEl.hidden = false;
+          deleteErrEl.textContent =
+            err instanceof Error
+              ? err.message
+              : 'Could not delete your account.';
+        }
+        deleteBtn.disabled = false;
+        deleteBtn.textContent = 'Delete Account';
+      }
+    });
+  }
 }
 
 initProfilePage();

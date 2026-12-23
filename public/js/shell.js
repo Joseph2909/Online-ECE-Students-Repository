@@ -12,7 +12,12 @@ import {
   getMaterialSignedUrl,
   triggerMaterialDownload,
 } from './supabaseDb.js';
-import { initThemeToggle, renderSiteFooter } from './theme.js';
+import {
+  initThemeToggle,
+  openSignOutConfirmModal,
+  renderSiteFooter,
+  startGuidedTour,
+} from './theme.js';
 
 function createNavIcon(kind) {
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -249,6 +254,8 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
           : `${roleLabel(user.role)} · Department Audit`;
 
     const handleLogout = async () => {
+      const confirmed = await openSignOutConfirmModal();
+      if (!confirmed) return;
       await Promise.all([
         supabase.auth.signOut(),
         apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }),
@@ -286,6 +293,8 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
 
   if (topbarSignout) {
     topbarSignout.addEventListener('click', async () => {
+      const confirmed = await openSignOutConfirmModal();
+      if (!confirmed) return;
       await Promise.all([
         supabase.auth.signOut(),
         apiRequest('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }),
@@ -334,5 +343,6 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
     }
   });
 
+  startGuidedTour(user);
   return { user, capabilities };
 }
