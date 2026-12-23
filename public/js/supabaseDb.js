@@ -71,9 +71,33 @@ function mapMaterialRow(row, currentUser, savedIds) {
   };
 }
 
+export const ALLOWED_DEPARTMENTS = new Set([
+  'Computer Engineering',
+  'Electrical Engineering',
+]);
+
+export function normalizeChosenDepartment(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (ALLOWED_DEPARTMENTS.has(trimmed)) return trimmed;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'computer' || lower === 'computer engineering') {
+    return 'Computer Engineering';
+  }
+  if (lower === 'electrical' || lower === 'electrical engineering') {
+    return 'Electrical Engineering';
+  }
+  return '';
+}
+
 export async function ensureUserProfile(expressUser) {
   try {
     const authUser = await getAuthenticatedSupabaseUser();
+    const metaDepartment = normalizeChosenDepartment(
+      authUser.user_metadata?.department,
+    );
+    const expressDepartment = normalizeChosenDepartment(expressUser?.department);
+
     const { data: existing, error } = await supabase
       .from('profiles')
       .select('*')
@@ -85,14 +109,25 @@ export async function ensureUserProfile(expressUser) {
     }
 
     if (existing) {
+      const existingDepartment = normalizeChosenDepartment(existing.department);
+      const preferredDepartment =
+        metaDepartment || expressDepartment || existingDepartment;
+
+      if (preferredDepartment && existing.department !== preferredDepartment) {
+        const { data: updated } = await supabase
+          .from('profiles')
+          .update({ department: preferredDepartment })
+          .eq('user_id', authUser.id)
+          .select('*')
+          .single();
+        return updated || { ...existing, department: preferredDepartment };
+      }
+
       return existing;
     }
 
     const selectedDepartment =
-      (typeof authUser.user_metadata?.department === 'string' &&
-        authUser.user_metadata.department.trim()) ||
-      expressUser.department ||
-      'Electrical & Computer Engineering';
+      metaDepartment || expressDepartment || '';
 
     const payload = {
       user_id: authUser.id,

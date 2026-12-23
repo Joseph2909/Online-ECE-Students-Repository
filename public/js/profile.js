@@ -10,6 +10,7 @@ import { initAppShell, openPreviewModal } from './shell.js';
 import {
   loadCourses,
   loadSavedMaterials,
+  normalizeChosenDepartment,
   removeSavedBookmark,
   triggerMaterialDownload,
   updateLecturerCourses,
@@ -31,12 +32,18 @@ function renderProfileIdentity(user, capabilities) {
   if (!kvGrid) return;
   clearChildren(kvGrid);
 
+  const chosenDepartment = normalizeChosenDepartment(user.department);
   const fields = [
     { label: 'Full Name', value: user.fullName },
     { label: 'University Email', value: user.email, mono: true },
     { label: 'Role', value: roleLabel(user.role) },
     { label: 'Matriculation / Staff ID', value: user.identifier, mono: true },
-    { label: 'Department', value: user.department },
+    {
+      label: 'Department',
+      value:
+        chosenDepartment ||
+        (user.role === 'admin' ? user.department : 'Not selected'),
+    },
     {
       label: user.role === 'student' ? 'Academic Level' : 'Course Scope',
       value:

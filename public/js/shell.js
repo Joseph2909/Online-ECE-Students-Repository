@@ -10,6 +10,7 @@ import {
 import {
   ensureUserProfile,
   getMaterialSignedUrl,
+  normalizeChosenDepartment,
   triggerMaterialDownload,
 } from './supabaseDb.js';
 import {
@@ -196,8 +197,12 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
   if (sbProfile && Array.isArray(sbProfile.assigned_courses)) {
     user.assignedCourses = sbProfile.assigned_courses;
   }
-  if (sbProfile?.department) {
-    user.department = sbProfile.department;
+  const chosenDepartment =
+    normalizeChosenDepartment(session.user?.user_metadata?.department) ||
+    normalizeChosenDepartment(sbProfile?.department) ||
+    normalizeChosenDepartment(user.department);
+  if (chosenDepartment) {
+    user.department = chosenDepartment;
   }
 
   document.documentElement.setAttribute('data-role', user.role);
