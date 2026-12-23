@@ -215,7 +215,13 @@ export async function initAppShell({ activeNav, breadcrumbText }) {
 
     const brand = el('div', { className: 'sidebar-brand' }, [
       el('a', { href: '/dashboard.html', className: 'brand-mark' }, [
-        el('span', { className: 'brand-monogram', text: 'ECE' }),
+        el('span', { className: 'brand-monogram' }, [
+          el('img', {
+            src: '/assets/aistudio/images_c86c6bc5.png',
+            alt: 'Igbinedion University Okada logo',
+            className: 'brand-monogram-img',
+          }),
+        ]),
         el('span', {}, [
           el('span', { className: 'brand-title', text: 'IUO ECE Repository' }),
           el('span', {

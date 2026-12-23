@@ -36,18 +36,25 @@
 }
 
 .brand-monogram {
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
   border-radius: var(--radius-md);
-  background-color: var(--brand-bg);
-  color: var(--brand-fg);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
+  background-color: #ffffff;
+  border: 1.5px solid var(--border-hairline);
+  padding: 2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: var(--sticker-shadow-sm);
+}
+
+.brand-monogram-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-title {
