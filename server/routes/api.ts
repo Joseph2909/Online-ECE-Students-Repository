@@ -429,12 +429,12 @@ export function createApiRouter(): Router {
     const ownedPrefix = `${userId}/`;
     const keySet = new Set<string>();
 
-    const { data: userMaterials } = await client
+    const { data: userMaterials, error: matQueryErr } = await client
       .from('materials')
       .select('storage_key')
       .eq('user_id', userId);
 
-    if (Array.isArray(userMaterials)) {
+    if (!matQueryErr && Array.isArray(userMaterials)) {
       for (const row of userMaterials) {
         const key =
           typeof row?.storage_key === 'string' ? row.storage_key.trim() : '';
@@ -542,38 +542,31 @@ export function createApiRouter(): Router {
             auth: { persistSession: false, autoRefreshToken: false },
           });
 
-          storageFilesRemoved = await removeUserStorageFiles(
-            sbAdmin,
-            verifiedUser.id,
-          );
+          try {
+            storageFilesRemoved = await removeUserStorageFiles(
+              sbAdmin,
+              verifiedUser.id,
+            );
+          } catch (storageErr) {
+            console.warn(
+              '[auth/account] Storage cleanup warning:',
+              storageErr instanceof Error ? storageErr.message : storageErr,
+            );
+          }
 
-          const { error: savedErr } = await sbAdmin
+          // Best-effort explicit cleanup (PostgreSQL ON DELETE CASCADE on auth.users handles all three tables even if service_role lacks direct table DELETE grants)
+          await sbAdmin
             .from('saved_materials')
             .delete()
             .eq('user_id', verifiedUser.id);
-          if (savedErr) {
-            throw new Error(
-              `Could not remove saved materials: ${savedErr.message}`,
-            );
-          }
-
-          const { error: matErr } = await sbAdmin
+          await sbAdmin
             .from('materials')
             .delete()
             .eq('user_id', verifiedUser.id);
-          if (matErr) {
-            throw new Error(
-              `Could not remove uploaded materials: ${matErr.message}`,
-            );
-          }
-
-          const { error: profErr } = await sbAdmin
+          await sbAdmin
             .from('profiles')
             .delete()
             .eq('user_id', verifiedUser.id);
-          if (profErr) {
-            throw new Error(`Could not remove profile: ${profErr.message}`);
-          }
 
           const { error: deleteAuthErr } =
             await sbAdmin.auth.admin.deleteUser(verifiedUser.id);

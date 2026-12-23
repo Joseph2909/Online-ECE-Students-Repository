@@ -218,6 +218,12 @@ grant select on table public.courses to authenticated;
 grant select, insert, update, delete on table public.materials to authenticated;
 grant select, insert, update, delete on table public.saved_materials to authenticated;
 
+grant usage on schema public to service_role;
+grant all privileges on table public.profiles to service_role;
+grant all privileges on table public.courses to service_role;
+grant all privileges on table public.materials to service_role;
+grant all privileges on table public.saved_materials to service_role;
+
 -- ----------------------------------------------------------------------------
 -- 6. Self-Service Account Deletion RPC (wipes caller from DB + auth.users)
 --    Zero parameters: strictly deletes the currently authenticated auth.uid().
